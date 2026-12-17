@@ -50,6 +50,7 @@ import { t } from '@/i18n'
 import LanguageSelector from '@/modules/widget/LanguageSelector'
 import * as auth from '@/native/auth'
 import { mapGetters } from 'vuex'
+import config_server from '@/config/config'
 
 export default {
     components: { LanguageSelector },
@@ -61,7 +62,8 @@ export default {
   },
   computed: {
     isDebug () {
-      return true
+      // 保留 UID 登录代码，仅按配置隐藏入口
+      return !!config_server.showUidDebugLogin
     },
     ...mapGetters({ user: 'userStore/user' })
   },
