@@ -1,4 +1,4 @@
-import { t } from '@/i18n'
+import { t, state } from '@/i18n'
 
 /*路由跳转*/
 export const Link = (url, query,replace) => {
@@ -21,15 +21,29 @@ export const Link = (url, query,replace) => {
 }
 
 /*官方隐私政策与用户协议地址：改由 App 内网页容器（/webdoc）打开，页面自带返回按钮*/
+// 按语言分组：zh-CN 简体中文、zh-TW 繁体中文、en 英文（ja/ko 等其他语言回退到 en）
 export const LEGAL_DOC_URLS = {
-  privacy: 'https://web-ba.yugusoft.com/bian_legal/privacy_policy.html',
-  agreement: 'https://web-ba.yugusoft.com/bian_legal/user_agreement.html'
+  'zh-CN': {
+    privacy: 'https://web-ba.yugusoft.com/bian_legal/privacy_policy.html',
+    agreement: 'https://web-ba.yugusoft.com/bian_legal/user_agreement.html'
+  },
+  'zh-TW': {
+    privacy: 'https://web-ba.yugusoft.com/bian_legal/privacy_policy_zh-TW.html',
+    agreement: 'https://web-ba.yugusoft.com/bian_legal/user_agreement_zh-TW.html'
+  },
+  en: {
+    privacy: 'https://web-ba.yugusoft.com/bian_legal/privacy_policy_en.html',
+    agreement: 'https://web-ba.yugusoft.com/bian_legal/user_agreement_en.html'
+  }
 }
 
 // 打开 App 内网页容器页
 // type: privacy（隐私政策）| agreement（用户协议）；title 为 i18n key，作为页面标题
+// 按当前语言选择协议：简体中文→zh-CN，繁体中文→zh-TW，其他（ja/en/ko）→英文
 export const openLegalDoc = (type, title) => {
-  Link('/webdoc', {url: LEGAL_DOC_URLS[type], title})
+  const locale = state.locale
+  const group = locale === 'zh-CN' ? 'zh-CN' : locale === 'zh-TW' ? 'zh-TW' : 'en'
+  Link('/webdoc', {url: LEGAL_DOC_URLS[group][type], title})
 }
 
 

@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- 开发语言回退为英文：系统语言非简中/繁中（含列表外的法语、德语、西班牙语等）时显示 BeyondMiss -->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>en</string>
 	<!-- 原生系统菜单与权限说明支持五种语言，跟随 iOS 的 App 语言设置。 -->
 	<key>CFBundleLocalizations</key>
 	<array>
@@ -14,7 +15,7 @@
 		<string>ko</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-        <string>彼岸思念</string>
+        <string>BeyondMiss</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
