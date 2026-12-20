@@ -9,7 +9,7 @@ const config_server = {
   // iOS 上架必须 false：App 内不得出现第三方支付购买虚拟货币（审核 3.1.1）
   supportPoint:false,
   // UID 调试登录入口总开关：正式包必须 false，仅内测调试时改为 true
-  showUidDebugLogin:false,
+  showUidDebugLogin:true,
   supportFeedback:true,
   supportNotice:true,
   // App Store 下载页（Universal Link 回链兜底用）：未装 App 的用户点分享链接后，
