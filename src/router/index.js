@@ -6,6 +6,8 @@ import Space from '@/modules/space/router'
 import Report from '@/modules/report/router'
 import Mortuary from '@/modules/mortuary/router'
 import User from '@/modules/user/router'
+import Prayer from '@/modules/prayer/router'
+import Points from '@/modules/points/router'
 import store from '@/store';
 import config_server from '@/config/config';
 
@@ -24,11 +26,22 @@ const router = new Router({
     ...Space,
     ...Report,
     ...Mortuary,
-    ...User
+    ...User,
+    ...Prayer,
+    ...Points
   ]
 })
 
 router.beforeEach((to, from, next) => {
+  // 仅开发环境允许用固定样例预览原祭拜/祈福组件，不放开真实馆或生产登录。
+  if (process.env.NODE_ENV === 'development' && to.path === '/space/sacrifice/preview') {
+    next();
+    return;
+  }
+  if (process.env.NODE_ENV === 'development' && to.path === '/prayer/preview') {
+    next();
+    return;
+  }
   if(to.query.app_id){
       window.app_id = to.query.app_id;
   }
@@ -40,8 +53,8 @@ router.beforeEach((to, from, next) => {
     localStorage.setItem(key, JSON.stringify(comm));
   }
 
-  // 登录/注册页本身不需要拦截
-  const whiteList = ['/login', '/register']
+  // 登录/注册页、协议文档页不需要拦截（隐私政策/用户协议为公开文档，未登录也要能查看）
+  const whiteList = ['/login', '/register', '/webdoc']
   if (whiteList.indexOf(to.path) !== -1) {
     next();
     return;

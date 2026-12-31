@@ -7,6 +7,8 @@ import Space from './modules/space/api/index'
 import User from './modules/user/api/index'
 import Report from './modules/report/api/index'
 import Mortuary from './modules/mortuary/api/index'
+import Prayer from './modules/prayer/api'
+import Points from './modules/points/api'
 
 axios.interceptors.request.use(config => {
   return config
@@ -105,4 +107,6 @@ global.$API = {
   user:User,
   report:Report,
   mortuary:Mortuary,
+  prayer:Prayer,
+  points:Points,
 }

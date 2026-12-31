@@ -6,12 +6,17 @@ import { isNative } from './platform'
 // 直接取 window.Capacitor.Plugins.BianProductPrice 是 undefined（那时会静默回退到兜底价）。
 const BianProductPrice = registerPlugin('BianProductPrice')
 
-// App Store 商品 ID（与 Apple Developer / App Store Connect 里配置的一致）
-export const IAP_PRODUCTS = {
-  VIP_YEARLY: 'com.yugusoft.bian.yearly'   // 会员 按年（自动续期订阅）
+// 云币充值：消耗型内购（非订阅），与 App Store Connect 的 5 个价签一一对应
+export const QIFU_POINT_PRODUCTS = {
+  POINT_10: 'com.yugusoft.bian.points_10',
+  POINT_100: 'com.yugusoft.bian.points_100',
+  POINT_500: 'com.yugusoft.bian.points_500',
+  POINT_1000: 'com.yugusoft.bian.points_1000',
+  POINT_2000: 'com.yugusoft.bian.points_2000'
 }
 
-const ALL_PRODUCTS = Object.keys(IAP_PRODUCTS).map(k => IAP_PRODUCTS[k])
+const CONSUMABLE_PRODUCT_IDS = Object.keys(QIFU_POINT_PRODUCTS).map(k => QIFU_POINT_PRODUCTS[k])
+const ALL_PRODUCTS = CONSUMABLE_PRODUCT_IDS
 
 /**
  * 内购封装（cordova-plugin-purchase v13 / CdvPurchase）
@@ -26,6 +31,7 @@ const ALL_PRODUCTS = Object.keys(IAP_PRODUCTS).map(k => IAP_PRODUCTS[k])
 
 let initPromise = null
 let hooksBound = false
+let registeredProductIds = []
 /** productId -> {resolve, reject}：正在等待 StoreKit 回调的购买请求 */
 const waiting = new Map()
 /** 「恢复购买」时等待 approved 回调的那个请求 */
@@ -53,7 +59,7 @@ function constants() {
   if (!C) return {}
   return {
     Platform: C.Platform || { APPLE_APPSTORE: 'ios-appstore' },
-    ProductType: C.ProductType || { PAID_SUBSCRIPTION: 'paid subscription' },
+    ProductType: C.ProductType || { PAID_SUBSCRIPTION: 'paid subscription', CONSUMABLE: 'consumable' },
     ErrorCode: C.ErrorCode || {},
     LogLevel: C.LogLevel || {}
   }
@@ -181,22 +187,32 @@ function withTimeout(promise, ms, message) {
   ])
 }
 
+function registerProducts(store, products) {
+  const ids = (products || ALL_PRODUCTS).filter(id => registeredProductIds.indexOf(id) < 0)
+  if (!ids.length) return
+  const { Platform, ProductType } = constants()
+  store.register(ids.map(id => ({
+    id,
+    type: CONSUMABLE_PRODUCT_IDS.indexOf(id) > -1
+      ? (ProductType.CONSUMABLE || 'consumable')
+      : ProductType.PAID_SUBSCRIPTION,
+    platform: Platform.APPLE_APPSTORE
+  })))
+  ids.forEach(id => registeredProductIds.push(id))
+}
+
 /** 初始化插件并加载商品（重复调用安全） */
 function ensureInit(products) {
   if (initPromise) return initPromise
   initPromise = (async () => {
     const C = cdv()
-    if (!C || !C.store) throw new Error('内购插件未加载，App 内暂不能开通会员')
+    if (!C || !C.store) throw new Error('内购插件未加载，App 内暂不能完成购买')
     const store = C.store
-    const { Platform, ProductType, LogLevel } = constants()
+    const { Platform, LogLevel } = constants()
 
     if (LogLevel.DEBUG !== undefined) store.verbosity = LogLevel.DEBUG
 
-    store.register((products || ALL_PRODUCTS).map(id => ({
-      id,
-      type: ProductType.PAID_SUBSCRIPTION,
-      platform: Platform.APPLE_APPSTORE
-    })))
+    registerProducts(store, products || ALL_PRODUCTS)
     bindHooks()
 
     // autoFinish=false：交易要等后端校验通过再结束，避免扣款后没发货
@@ -230,6 +246,13 @@ function ensureInit(products) {
   return initPromise
 }
 
+/** 拿到 store，并补注册本次需要的商品（兼容订阅页先初始化的情况） */
+async function getStore(products) {
+  const store = await ensureInit(products)
+  if (products && products.length) registerProducts(store, products)
+  return store
+}
+
 /**
  * 拉起购买
  * @param {string} productId App Store 商品 ID
@@ -241,7 +264,7 @@ export function order(productId) {
       reject(new Error('内购只能在 App 内使用'))
       return
     }
-    ensureInit([productId]).then(store => {
+    getStore([productId]).then(store => {
       const product = store.get(productId)
       if (!product) {
         reject(new Error('未能从 App Store 获取商品信息，请检查网络后重试'))
@@ -286,6 +309,23 @@ export function getPriceOnly(productId) {
 }
 
 /**
+ * 批量只读查询多个 App Store 商品的价格。
+ * 一次 StoreKit 请求比多个并发请求更稳；返回 productId -> 本地化价格。
+ */
+export function getPrices(productIds) {
+  const ids = (productIds || []).filter(Boolean)
+  if (!isNative() || !BianProductPrice || !ids.length) return Promise.resolve({})
+  return Promise.resolve(BianProductPrice.getPrice({ ids })).then(r => {
+    const prices = (r && r.prices) || {}
+    console && console.log && console.log('[iap] 批量只读商品查询: ' + JSON.stringify(prices))
+    return prices
+  }).catch(e => {
+    console && console.log && console.log('[iap] 批量只读商品查询失败: ' + (e && (e.message || JSON.stringify(e))))
+    return {}
+  })
+}
+
+/**
  * 读取商品在 App Store 的本地化价格（订阅页展示「按年支付，¥199.00/年」）。
  * 价格必须来自 StoreKit：App Store Connect 调价、不同国家/地区的货币与税费
  * 都会自动跟随，前端写死会与审核看到的实际价格不一致。
@@ -294,7 +334,7 @@ export function getPriceOnly(productId) {
  */
 export function getPrice(productId) {
   if (!isNative()) return Promise.resolve('')
-  return ensureInit([productId]).then(store => {
+  return getStore([productId]).then(store => {
     const product = store.get(productId)
     if (!product) return ''
     const offer = typeof product.getOffer === 'function' ? product.getOffer() : null
@@ -362,7 +402,7 @@ export function restore() {
       reject(new Error('恢复购买只能在 App 内使用'))
       return
     }
-    ensureInit().then(store => {
+    getStore().then(store => {
       restoreWaiting = { resolve, reject }
       // 没买过的话 Apple 不会回调 approved，这里给个超时兜底
       const timer = setTimeout(() => {

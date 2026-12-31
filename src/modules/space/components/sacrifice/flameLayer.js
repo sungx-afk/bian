@@ -223,12 +223,24 @@ class FlameLayer {
 
   syncTicker() {
     if (!this.app) return;
-    const shouldRun = !!this.noise && this.flames.length > 0 && !document.hidden;
+    const hasFlames = this.flames.length > 0;
+    const shouldRun = !!this.noise && hasFlames && !document.hidden;
+    if (this.app.view) {
+      this.app.view.style.display = hasFlames ? 'block' : 'none';
+    }
     if (shouldRun && !this.app.ticker.started) {
       this.app.ticker.start();
     } else if (!shouldRun && this.app.ticker.started) {
       this.app.ticker.stop();
     }
+    if (!hasFlames && this.app.renderer) {
+      this.app.renderer.render(this.app.stage);
+    }
+  }
+
+  clear() {
+    this.flames.slice().forEach(flame => this.removeFlame(flame));
+    this.pending.slice().forEach(flame => this.removeFlame(flame));
   }
 
   destroy() {

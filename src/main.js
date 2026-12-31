@@ -86,6 +86,8 @@ if (window.entryUrl === 'undefined' || window.entryUrl === '') {
 let bgmWantPlay = false
 //"首次交互补播"是否已挂上
 let bgmGestureRetryBound = false
+//playBgm 里延迟广播 "play" 的定时器；stopBgm 时要取消，避免停掉后又被旧定时器改回播放态
+let bgmPlayEventTimer = null
 
 //播放（audio 是全局唯一的 #bgMusic）
 const playBgmAudio = (audio) => {
@@ -155,6 +157,25 @@ const playBgmViaWeixinBridge = (audio) => {
   }
 }
 
+//切到后台/息屏时只暂停音频，不改用户播放意图（bgmWantPlay 保持不变），
+//回到前台再按原意图续播；这里不广播 stop，避免页面把"暂停"当成"用户已停止"。
+const pauseBgmForLifecycle = () => {
+  const audio = document.getElementById('bgMusic')
+  if (audio && !audio.paused) audio.pause()
+}
+const resumeBgmFromLifecycle = () => {
+  const audio = document.getElementById('bgMusic')
+  if (audio && bgmWantPlay && audio.paused) playBgmAudio(audio)
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseBgmForLifecycle()
+    else resumeBgmFromLifecycle()
+  })
+  window.addEventListener('pagehide', pauseBgmForLifecycle)
+  window.addEventListener('pageshow', resumeBgmFromLifecycle)
+}
+
 Vue.mixin({
   data(){
     return{
@@ -190,9 +211,13 @@ Vue.mixin({
     },
   },
   methods: {
-    tryHandleBgm(space){
+    tryHandleBgm(space, options){
       this.initBgm(space)
-      this.tryAutoPlay()
+      if (options && options.force){
+        this.playBgm(0)
+      }else{
+        this.tryAutoPlay()
+      }
     },
     tryAutoPlay(){
       //判断选定的是否开启自动播放音频
@@ -205,8 +230,20 @@ Vue.mixin({
         this.playBgm(0)
       }
     },
+    prayerBgmKey (space) {
+      if (!space) return ''
+      if (space.prayerCategory === 'BUDDHIST') return 'prayer_buddhist'
+      if (space.prayerCategory === 'TAOIST') return 'prayer_taoist'
+      if (space.prayerCategory === 'ANCESTOR') return 'prayer_ancestor'
+      return ''
+    },
     initBgm(space){
       if (!space){
+        return
+      }
+      const prayerBgmKey = this.prayerBgmKey(space)
+      if (prayerBgmKey){
+        this.initBgmKey(prayerBgmKey)
         return
       }
       if (space.music){
@@ -286,18 +323,24 @@ Vue.mixin({
         //微信内再借桥回调触发一次（iOS 解锁自动播放；安卓部分内核有效）
         playBgmViaWeixinBridge(audio)
 
-        setTimeout(()=>{
+        clearTimeout(bgmPlayEventTimer)
+        bgmPlayEventTimer = setTimeout(()=>{
+          bgmPlayEventTimer = null
           //自动播放被拦且内核没抛 Promise（老 WebView）时，兜底等用户首次交互
           if (bgmWantPlay && audio.paused){
             armBgmGestureRetry()
           }
-          eventHub.$emit(constant.EVENT_AUDIO_PLAY,'play')
+          if (bgmWantPlay){
+            eventHub.$emit(constant.EVENT_AUDIO_PLAY,'play')
+          }
         },500)
       }
     },
     stopBgm(quit){
       //用户/业务主动停止后，不再做"触摸补播"
       bgmWantPlay = false;
+      clearTimeout(bgmPlayEventTimer)
+      bgmPlayEventTimer = null
       let audio = document.getElementById('bgMusic');
       if (audio){
         audio.pause();

@@ -25,7 +25,9 @@ const SpaceMessageContainer = () => import(/* webpackChunkName: "space_message_c
 const Share = () => import(/* webpackChunkName: "share" */ './components/share/Share')
 
 const Store = () => import(/* webpackChunkName: "store" */ './components/store/Store')
-const Info = () => import(/* webpackChunkName: "Info" */ './components/store/Info')
+// 祭奠物品页与账号设置页合并：/store/info 直接复用 UserCenter，
+// 通过 query.space_id 展示祭奠物品列表，纪念馆来源时额外展示统计区块
+const UserCenter = () => import(/* webpackChunkName: "user-center" */ '@/modules/home/components/UserCenter')
 const Charge = () => import(/* webpackChunkName: "charge" */ './components/store/Charge')
 const Logs = () => import(/* webpackChunkName: "logs" */ './components/store/Logs')
 
@@ -128,7 +130,7 @@ const routes = [
     children: [
       {
         path:'info',
-        component:Info,
+        component:UserCenter,
       },
       {
         path:'charge',

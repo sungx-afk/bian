@@ -1,74 +1,68 @@
 <template>
   <div class="user-center-container" v-if="user">
-    <page-header :title="$t('账号设置')"></page-header>
+    <page-header :title="$t('账号设置')" @click.native="onTitleTap"></page-header>
     <div class="user-center-wrapper">
-      <van-cell class="user-cell">
-        <van-uploader :after-read="afterSelectPhoto">
-          <div class="avatar-box">
-            <user-avatar :url="avatarUrl" :name="user.name" :uid="user.id" :size="50"></user-avatar>
-          </div>
-        </van-uploader>
-        <div class="name-wrapper">
-          <template v-if="isModifyName">
-            <van-field class="name-input"
-              ref="name_input"
-              v-model="name"
-              :placeholder="$t('请输入昵称')"
-              maxlength="10"
-              @blur="nameChanged">
-            </van-field>
-          </template>
-          <template v-else>
-            <span class="name">{{ user.name }}</span>
-            <span class="user-id">({{ user.id }})</span>
-            <i class="iconfont icon-bianji" @click="goModifyName"></i>
-          </template>
-        </div>
-        <van-button size="small" class="logout-btn" @click="logout">{{ $t('退出登录') }}</van-button>
-      </van-cell>
-      <!-- 尊贵会员：账号级订阅卡片。
-           user.vip=1 为已开通，vipEndDate 为到期时间（毫秒时间戳，iOS 订阅续期后后端更新） -->
-      <van-cell class="vip-card" :border="false">
-        <div class="vip-head">
-          <div class="vip-logo">VIP</div>
-          <div class="vip-info">
-            <div class="vip-title">
-              <span>{{ $t('尊贵会员') }}</span>
-              <span class="vip-state" :class="{'is-active': user.vip == 1}">{{ user.vip == 1 ? $t('已开通') : $t('未开通') }}</span>
+      <!-- 账户卡片：保留卡片化布局，整合用户信息、云币余额与充值/消费记录入口 -->
+      <div class="account-card">
+        <div class="account-user">
+          <van-uploader :after-read="afterSelectPhoto">
+            <div class="avatar-box">
+              <user-avatar :url="avatarUrl" :name="user.name" :uid="user.id" :size="50"></user-avatar>
             </div>
-            <div class="vip-desc">
-              <template v-if="user.vip == 1 && user.vipEndDate">{{ $t('有效期至') }} {{ user.vipEndDate | timesToDate('yyyy-MM-dd') }}</template>
-              <template v-else-if="user.vip == 1">{{ $t('尊贵特权已生效，感谢支持') }}</template>
-              <template v-else>{{ $t('开通后可享专属纪念特权') }}</template>
+          </van-uploader>
+          <div class="name-wrapper">
+            <template v-if="isModifyName">
+              <van-field class="name-input"
+                ref="name_input"
+                v-model="name"
+                :placeholder="$t('请输入昵称')"
+                maxlength="10"
+                @blur="nameChanged">
+              </van-field>
+            </template>
+            <template v-else>
+              <span class="name">{{ user.name }}</span>
+              <span class="user-id">({{ user.id }})</span>
+              <i class="iconfont icon-bianji" @click="goModifyName"></i>
+            </template>
+          </div>
+          <van-button size="small" class="logout-btn" @click="logout">{{ $t('退出登录') }}</van-button>
+        </div>
+        <div class="account-asset" v-if="supportPay && supportPoint">
+          <div class="asset-top">
+            <div class="asset-label">{{ $t('云币余额') }}</div>
+            <div class="asset-balance">
+              <strong>{{ user.point || 0 }}</strong>
+              <span>{{ $t('云币') }}</span>
             </div>
           </div>
-          <van-button v-if="user.vip != 1" round size="small" class="vip-btn" :loading="vipBusy" @click="buyVip">{{ $t('立即开通') }}</van-button>
-        </div>
-        <!-- 未开通：价格（最醒目）、权益说明、自动续订披露，与 store/Info.vue 保持同一套 3.1.2(c) 规范 -->
-        <!-- 不再按运行环境（是否原生 App）判断是否展示：账号设置里始终提供开通入口 -->
-        <template v-if="user.vip != 1">
-          <!-- 审核 3.1.2：明确披露订阅周期（长度） -->
-          <div class="vip-period">{{ $t('订阅周期：12 个月（1 年），到期自动续期') }}</div>
-          <div class="vip-price">
-            <span class="price-amount">{{ vipPriceText || '¥99' }}</span>
-            <span class="price-unit">{{ $t('/年') }}</span>
+          <div class="asset-tip">{{ $t('云币在纪念馆与祈福馆共用，可用于祭奠物品与祈福行为') }}</div>
+          <div class="asset-actions">
+            <button type="button" class="asset-btn asset-btn--primary" @click="charge">{{ $t('充值云币') }}</button>
+            <button type="button" class="asset-btn asset-btn--secondary" @click="goLogs">{{ $t('充值和扣费记录') }}</button>
           </div>
-          <div class="vip-benefits">{{ $t('会员权益：纪念馆内全部祭奠物品（送花、瓜果贡品、酒席、花圈、长明灯等）免费无限使用，无广告打扰。') }}</div>
-          <div class="vip-renew">{{ $t('订阅将自动续订，除非在当前周期结束前至少 24 小时于「设置 → Apple ID → 订阅」中取消。续订费用将从您的 iTunes 账户扣除，到期前不会涨价。') }}</div>
-          <!-- 审核 3.1.2：App 内必须提供「恢复购买」，换设备/重装后取回已购订阅 -->
-          <div class="vip-restore" @click="restorePurchases">{{ $t('恢复购买') }}</div>
-          <!-- 隐私政策 / 用户协议：不在此重复放置，统一走下方列表项（App 内打开官网页面，可返回） -->
-        </template>
-      </van-cell>
-      <van-cell class="charge-cell" v-if="supportPay && supportPoint">
-        <div class="charge-remain-wrapper">{{ $t('账号余额：') }}<span class="charge-remain">{{user.point }}</span>&nbsp;{{ $t('云币') }}</div>
-        <div class="charge-btn-wrapper">
-          <van-button size="small" class="charge-btn" @click="charge">{{ $t('充值（1 元 = 10 云币）') }}</van-button>
         </div>
-      </van-cell>
-      <van-cell class="log-cell" v-if="supportPay && supportPoint" :is-link="true" @click.stop="goLogs">
-        <span>{{ $t('充值和扣费记录') }}</span>
-      </van-cell>
+      </div>
+      <!-- 祭奠物品：与账号设置统一为同一页面，纪念馆与祈福馆共用同一云币余额 -->
+      <div class="offering-section" v-if="itemProducts.length">
+        <van-cell class="mall-title-cell" :border="false" v-if="fromPrayerScene && !space">
+          <div class="mall-heading">
+            <span>{{ $t('祭奠物品') }}</span>
+            <span v-if="mallSpace" class="mall-space" @click="chooseMallSpace">{{ mallSpace.name }}</span>
+          </div>
+        </van-cell>
+        <van-cell-group>
+          <van-cell class="product-cell" v-for="product in itemProducts" :key="product.id">
+            <div class="product-top">
+              <span>{{ $t(product.name) }}</span>
+              <van-button size="small" class="purchase-btn" :icon="product.point > 0 ? iconMoney : ''" @click="buyProduct(product)">{{ $t(buyProductBtnText(product)) }}</van-button>
+            </div>
+            <div class="product-bottom" v-if="product.tip">
+              <span class="product-tip">{{ $t(product.tip) }}</span>
+            </div>
+          </van-cell>
+        </van-cell-group>
+      </div>
       <van-cell class="account-cell" v-if="showOrder" @click="goViewMyOrder" :is-link="true">
         <span>{{ $t('我的订单') }}</span>
       </van-cell>
@@ -88,6 +82,20 @@
       <van-cell class="doc-cell" @click="goPrivacy" :is-link="true">
         <span>{{ $t('隐私政策') }}</span>
       </van-cell>
+      <!-- 纪念馆统计区块：仅从纪念馆进入时展示，祈福馆不展示 -->
+      <div class="analyze" v-if="showMemorialStats">
+        <p class="label">{{ $t('逝者已矣，生者如斯') }}</p>
+        <p>{{ $t('到访人次：') }}<span class="num">{{space.visitedTimes}}</span>
+          <i class="iconfont icon-wenhao" @click="goShowVisitedTip"></i>
+          <span v-if="isSpaceCreator" @click="goViewVisitedLog" class="view-log">{{ $t('查看到访人员 >') }}</span>
+        </p>
+        <p>{{ $t('上香次数：') }}<span class="num">{{space.worshipTimes || 0}}</span></p>
+        <p>{{ $t('点烛次数：') }}<span class="num">{{space.lazuTimes || 0}}</span></p>
+        <p>{{ $t('纸钱次数：') }}<span class="num">{{space.zhiQianTimes || 0}}</span></p>
+        <p>{{ $t('送花次数：') }}<span class="num">{{space.huaTimes || 0}}</span></p>
+        <p>{{ $t('长明灯次数：') }}<span class="num">{{space.dengTimes || 0}}</span></p>
+        <p class="create-info">{{ $t('纪念馆创建者', { creator: (space.creator && space.creator.name) || '', date: $options.filters.timesToDate(space.createDate, 'yyyy-MM-dd HH:mm') }) }}</p>
+      </div>
       <van-cell class="doc-cell" @click="goTerms" :is-link="true">
         <span>{{ $t('用户协议') }}</span>
       </van-cell>
@@ -96,6 +104,18 @@
         <div class="delete-btn" @click="goDeleteAccount">{{ $t('注销账号') }}</div>
       </van-cell>
     </div>
+    <van-popup class="visited-tip-popup-area" v-model="showVisitedTip" closeable :round="false" close-on-popstate @closed="tipPopupClosed">
+      <div class="text">
+        {{ $t('到访人次以每次进入纪念馆详情页为准，包括创建者本人进入记录') }}
+      </div>
+    </van-popup>
+    <van-action-sheet
+      v-model="showSpaceSheet"
+      :actions="showSpaceSheet ? mallSpaceActions : []"
+      :cancel-text="$t('取消')"
+      close-on-click-action
+      @select="onSelectMallSpace"
+    />
     <!-- 语言切换面板 -->
     <van-action-sheet
       v-model="showLanguageSheet"
@@ -116,12 +136,8 @@ import {mapGetters, mapActions} from 'vuex';
 import {Link,gUuid,openLegalDoc} from '@/config/utils'
 import PageHeader from '@/modules/widget/PageHeader'
 import UserAvatar from '@/modules/widget/UserAvatar'
+import PrayerApi from '@/modules/prayer/api'
 import { isNative } from '@/native/platform'
-import * as iap from '@/native/iap'
-
-// App Store 真实价格的本地缓存 key：与 store/Info.vue 共用，页面加载时直接展示真价，
-// 既不初始化 StoreKit，也不会把上次未结束的交易重新投递（不会自动发起购买）
-const VIP_PRICE_CACHE_KEY = 'bian.vip.yearly.price'
 
 export default {
   name: 'UserCenter',
@@ -138,22 +154,51 @@ export default {
       oldName:'',
       isModifyName:false,
       showLanguageSheet: false,
-      // 会员开通/恢复购买过程中的 loading 态：点击按钮到后端校验发货结束期间为 true，
-      // 既驱动按钮 loading 防重复点击，也由 verifyAndDeliver 用来显示页面级 Toast.loading 遮罩
-      vipBusy:false,
-      // 会员年费：App Store 本地化价格（如 ¥199.00），取自 StoreKit / 本地缓存
-      vipPriceText:''
+      // 祭奠物品与纪念馆统计（从 /store/info?space_id=... 进入时加载）
+      spaceId: '',
+      spaceIsPrayer: false,
+      space: null,
+      products: [],
+      products_list: [],
+      iconMoney: 'https://static-app01.yugusoft.com/bian/money.png',
+      buyBusy: false,
+      showVisitedTip: false,
+      // 祈福场景「更多」未带 space_id 时的祈福对象选择与商城
+      showSpaceSheet: false,
+      mallSpaces: [],
+      mallSpace: null,
+      mallSpaceId: ''
     }
   },
   computed: {
     ...mapGetters({
       user: 'userStore/user',
-      userSetting: 'userStore/userSetting'
+      userSetting: 'userStore/userSetting',
+      merchant: 'userStore/merchant'
     }),
-    supportPay(){
-      return config_server.supportPay
+    fromPrayerScene(){
+      return !!(this.$route && this.$route.query && this.$route.query.from === 'prayer')
     },
-    // 是否展示「云币」概念：关闭后全站只有会员(VIP)概念
+    mallSpaceActions(){
+      return this.mallSpaces.map(item => ({ name: item.name || String(item.id), id: item.id }))
+    },
+    isPrayerSpace(){
+      return !!(this.space && (this.space.spaceKind === 'PRAYER' || this.space.prayerCategory))
+    },
+    showMemorialStats(){
+      return !!(this.space && !this.isPrayerSpace)
+    },
+    isSpaceCreator(){
+      return !!(this.space && this.user && this.user.id === this.space.creatorId)
+    },
+    itemProducts(){
+      return this.products
+    },
+    supportPay(){
+      if (this.merchant && this.merchant.virtual_goods_free == 1) return false
+      return !!config_server.supportPay
+    },
+    // 是否展示「云币」余额与充值/流水入口
     supportPoint(){
       return !!config_server.supportPoint
     },
@@ -245,12 +290,195 @@ export default {
       }).catch(() => {})
     },
     charge(){
-      Link(`/store/charge`)
+      // iOS 消耗型点数走 App Store 内购（/points），微信/H5 走 /store/charge；
+      // 两条充值链路共用同一 user.point 余额与 amount_logs 流水。
+      Link(isNative() ? '/points' : '/store/charge')
     },
-    updateInfo(point){
-      let user = this.user
-      user.point += point
-      this.updateUserInfo(user)
+    updateInfo(){
+      // 充值成功后从后端回拉真实余额，避免多端/多入口扣点导致本地累加值漂移
+      $API.user.fetchMyInfo({}, user => {
+        if (!user) return
+        this.updateUserInfo(Object.assign({}, this.user, {
+          point: user.point
+        }))
+      }, () => {})
+      // 余额统一取 user.point，已由 fetchMyInfo 刷新，无需再查馆详情
+    },
+    // ============ 祭奠物品与纪念馆统计 ============
+    getDetail(){
+      if (!this.spaceId) return Promise.resolve(null)
+      return new Promise((resolve, reject) => {
+        const apply = rsp => {
+          this.space = rsp
+          this.spaceIsPrayer = !!(rsp && (rsp.spaceKind === 'PRAYER' || rsp.prayerCategory))
+          resolve(rsp)
+        }
+        // 按馆类型分流：纪念馆走 /spaces/{id}，祈福馆走 /prayer/spaces/{id}
+        if (this.spaceIsPrayer) {
+          PrayerApi.getSpace(this.spaceId).then(apply).catch(reject)
+        } else {
+          $API.space.getSpaceDetail({sid: this.spaceId}, apply, () => {
+            // 未带类型参数的旧入口兜底：纪念馆查不到时再按祈福馆查
+            this.spaceIsPrayer = true
+            PrayerApi.getSpace(this.spaceId).then(apply).catch(reject)
+          })
+        }
+      })
+    },
+    getProductsList(){
+      return new Promise(resolve => {
+        $API.mortuary.getGiftList({}, rsp => {
+          this.products_list = rsp || []
+          resolve()
+        }, () => resolve())
+      })
+    },
+    showGift(id){
+      return (this.products_list || []).filter(a => a.id == id)[0]
+    },
+    initProducts(target){
+      return this.getProductsList().then(() => {
+        const space = target || this.space
+        if (!space && !this.fromPrayerScene) return
+        const isPrayerTarget = !!(this.isPrayerSpace || this.fromPrayerScene || (!this.space && this.mallSpaceId))
+        let products = []
+        products.push({
+          id: 'item-xuan-hua',
+          name: '送花',
+          point: space && space.type == 2 ? 0 : 9
+        })
+        const giftIds = [
+          ['package-gua-guo', '瓜果贡品（7 天）'],
+          ['package-jiu-xi', '酒席（7 天）'],
+          ['package-hua-quan', '花圈装饰（永久）'],
+          ['package-xiang-zhu', '香烛长燃（1 年）']
+        ]
+        giftIds.forEach(([id, name]) => {
+          // 花圈仅用于纪念馆祭奠，祈福场景不提供
+          if (isPrayerTarget && id === 'package-hua-quan') return
+          const gift = this.showGift(id)
+          if (gift && gift.show) products.push({id, name, point: gift.price})
+        })
+        const lamp = this.showGift('item-zhang-min-ding')
+        if (lamp && lamp.show) {
+          products.push({
+            id: 'item-zhang-min-ding',
+            name: '长明灯（永久）',
+            point: lamp.price
+          })
+        }
+        if ((space && space.type === 2) || !this.supportPay) {
+          products = products.map(item => Object.assign({}, item, {point: 0}))
+        }
+        this.products = products
+      })
+    },
+    loadPrayerMall(){
+      // 祈福场景「更多」且未指定对象时，沿用 ios-qifu 商城：可选祈福对象，购买走 /prayer/spaces/{spaceId}/buy
+      this.initProducts(null)
+      this.loadMallSpaces()
+    },
+    async loadMallSpaces(){
+      try {
+        const list = await PrayerApi.listSpaces()
+        this.mallSpaces = Array.isArray(list) ? list : []
+        let selectedId = ''
+        try {
+          selectedId = localStorage.getItem('bian-prayer-current-space-' + ((this.user && this.user.id) || 'guest')) || ''
+        } catch (error) {}
+        const selected = this.mallSpaces.find(item => String(item.id) === String(selectedId)) || this.mallSpaces[0]
+        this.setMallSpace(selected || null)
+      } catch (error) {
+        this.mallSpaces = []
+        this.setMallSpace(null)
+      }
+    },
+    setMallSpace(space){
+      this.mallSpace = space || null
+      this.mallSpaceId = space ? space.id : ''
+    },
+    chooseMallSpace(){
+      if (!this.mallSpaces.length) {
+        this.$toast && this.$toast(t('请先选择祈福对象'))
+        return
+      }
+      this.showSpaceSheet = true
+    },
+    onSelectMallSpace(action){
+      this.showSpaceSheet = false
+      if (!action || !action.id) return
+      const space = this.mallSpaces.find(item => String(item.id) === String(action.id))
+      if (!space) return
+      this.setMallSpace(space)
+      try {
+        localStorage.setItem('bian-prayer-current-space-' + ((this.user && this.user.id) || 'guest'), String(space.id))
+      } catch (error) {}
+    },
+    buyProductBtnText(product){
+      return product.point > 0 ? product.point : '祭奠'
+    },
+    buyProduct(product){
+      if (this.buyBusy) return
+      const spaceId = this.spaceId || this.mallSpaceId
+      if (!spaceId) {
+        this.$toast(t('请先选择祈福对象'))
+        return
+      }
+      const point = Number(this.user && this.user.point) || 0
+      if (this.supportPoint && point < product.point) {
+        this.$toast(t('余额不足，请先充值'))
+        setTimeout(() => Link(isNative() ? '/points' : '/store/charge'), 1200)
+        return
+      }
+      const productId = product.id
+      const isPrayerTarget = this.isPrayerSpace || !!(this.mallSpaceId && !this.spaceId)
+      this.buyBusy = true
+      const onSuccess = () => {
+        this.$toast(t('已购买{0} 扣除{1}云币', { 0: t(product.name), 1: product.point }))
+        this.buyBusy = false
+        this.updateInfo()
+        eventHub.$emit(constant.EVENT_BUY_PRODUCT_SUCCESS, {id: product.id})
+        setTimeout(() => this.$router.go(-1), 1000)
+      }
+      const onFail = () => {
+        this.$toast(t('购买失败，请稍后重试'))
+        this.buyBusy = false
+      }
+      if (isPrayerTarget) {
+        PrayerApi.buy(spaceId, productId).then(onSuccess).catch(onFail)
+      } else {
+        $API.space.buy({productId, spaceId}, onSuccess, onFail)
+      }
+    },
+    goViewVisitedLog(){
+      Link(`/space/manage/${this.spaceId}`)
+    },
+    goShowVisitedTip(){
+      this.showVisitedTip = true
+    },
+    tipPopupClosed(){
+      this.showVisitedTip = false
+    },
+    // 隐藏调试入口：连点标题 5 次 → 开关 vConsole（沿用原祭奠物品页）
+    onTitleTap(){
+      this.debugTaps = (this.debugTaps || 0) + 1
+      clearTimeout(this._debugTimer)
+      this._debugTimer = setTimeout(() => { this.debugTaps = 0 }, 1500)
+      if (this.debugTaps < 5) return
+      this.debugTaps = 0
+      clearTimeout(this._debugTimer)
+      let on = false
+      try {
+        on = localStorage.getItem('bian_debug') === '1'
+        if (on) localStorage.removeItem('bian_debug')
+        else localStorage.setItem('bian_debug', '1')
+      } catch (e) {}
+      this.$toast && this.$toast(t(on ? t('已关闭调试面板') : t('已开启调试面板，正在重载…')))
+      const base = (location.href.split('?')[0] || '').split('#')[0] || location.href
+      const hash = location.hash || ''
+      setTimeout(() => {
+        location.href = on ? (base + hash) : (base + '?debug=1' + hash)
+      }, 600)
     },
     afterSelectPhoto(photo,detail){
       let data = {}
@@ -349,133 +577,6 @@ export default {
         console.warn('更新用户语言失败:', error)
       })
     },
-    // ============ 账号级会员（尊贵会员）开通：参照 store/Info.vue 的 iOS 内购流程 ============
-    // 会员是用户级的（user.vip），不绑定具体纪念馆，所以不传 space_id（后端 /pay/ios/verify 该参数可选）
-    buyVip(){
-      this.buyVipByIap()
-    },
-    // iOS App：尊贵会员按年订阅走 App Store 内购，交易 ID 交后端核实后发货
-    async buyVipByIap(){
-      if (this.vipBusy) return
-      try {
-        this.vipBusy = true
-        // 点击「立即开通」时才初始化 StoreKit，顺带刷新 App Store 真实价格
-        await this.loadVipPrice()
-        this.$toast && this.$toast(t('正在唤起 App Store…'))
-        const result = await iap.order(iap.IAP_PRODUCTS.VIP_YEARLY)
-        if (!result || !result.transactionId){
-          this.vipBusy = false
-          this.$toast && this.$toast(t('未取到 Apple 交易 ID，请稍后重试'))
-          return
-        }
-        this.verifyAndDeliver(result, '尊贵会员已开通')
-      } catch (e) {
-        this.vipBusy = false
-        console.log('iap error:', e)
-        const msg = e && e.message ? e.message : '购买失败'
-        // 用户主动取消不提示
-        if (msg.indexOf('取消') < 0){
-          this.$toast && this.$toast(t(msg))
-        }
-      }
-    },
-    // 恢复购买：换设备/重装后用同一 Apple ID 取回已购订阅（审核 3.1.2 要求）
-    async restorePurchases(){
-      if (this.vipBusy) return
-      try {
-        this.vipBusy = true
-        this.$toast && this.$toast(t('正在向 App Store 恢复购买…'))
-        const result = await iap.restore()
-        if (!result || !result.transactionId){
-          this.vipBusy = false
-          this.$toast && this.$toast(t('未取到 Apple 交易 ID，请稍后重试'))
-          return
-        }
-        this.verifyAndDeliver(result, '尊贵会员已恢复')
-      } catch (e) {
-        this.vipBusy = false
-        console.log('iap restore error:', e)
-        const msg = e && e.message ? e.message : '恢复购买失败'
-        if (msg.indexOf('取消') < 0){
-          this.$toast && this.$toast(t(msg))
-        }
-      }
-    },
-    // 把 Apple 交易 ID 交给后端核实（App Store Server API），成功才发货、才结束交易
-    // 全程（含后端校验网络请求）显示页面级 Toast.loading，避免支付完成后到发货之间无反馈
-    verifyAndDeliver(result, okMsg){
-      const tip = (okMsg && okMsg.indexOf('恢复') >= 0) ? '正在恢复会员…' : '正在开通会员…'
-      this.vipBusy = true
-      // forbidClick + duration:0：持续遮罩，禁止用户操作，直到下方用普通 toast 覆盖/关闭
-      this.$toast.loading({ message: t(tip), forbidClick: true, duration: 0 })
-      const payload = {
-        transaction_id: result.transactionId
-      }
-      console.log('[iap] 提交后端核实 ' + JSON.stringify(iap.describeTransaction(result)))
-      $API.space.verifyIosTransaction(payload, rsp => {
-        console.log('[iap] 后端返回 ' + JSON.stringify({
-          result: rsp && rsp.result, msg: rsp && rsp.msg,
-          vip: rsp && rsp.vip, endDate: rsp && rsp.endDate
-        }))
-        if (rsp && (rsp.result === 0 || rsp.result === '0')){
-          // 只有后端确认发货后才 finish，否则交易一直挂着，下次启动还会再回调
-          // 按 ID 结束「这一笔」，多笔并发时互相不覆盖
-          iap.finish(result.transactionId)
-          this.$toast(t(okMsg)) // 覆盖 loading，给出成功提示
-          // 用户级 VIP 记在 user 上，必须刷新它，页面上的会员状态才跟着变
-          this.refreshUser()
-        }else{
-          console.warn('[iap] 后端未通过：' + (rsp && rsp.msg))
-          this.$toast(t((rsp && rsp.msg) || t('开通失败，请联系客服')))
-        }
-        this.vipBusy = false
-      }, error => {
-        console.warn('[iap] 请求异常 ' + JSON.stringify({status: error && error.status, msg: error && (error.msg || error.message)}))
-        this.$toast(t('校验失败，请联系客服'))
-        this.vipBusy = false
-      })
-    },
-    // 刷新当前用户，拿到最新的 user.vip 会员状态
-    refreshUser(){
-      const token = this.$store.getters['userStore/token']
-      this.$store.dispatch('userStore/fetchMyInfo', {token}).catch(() => {})
-    },
-    // 页面加载阶段取 App Store 真价：走原生只读商品查询插件（BianProductPrice），
-    // 不初始化内购插件、不注册交易观察者，因此不会发起购买（与 store/Info.vue 同逻辑）
-    loadVipPriceOnly(){
-      if (!isNative()) return
-      iap.getPriceOnly(iap.IAP_PRODUCTS.VIP_YEARLY).then(text => {
-        if (text){
-          this.vipPriceText = text
-          this.writeCachedVipPrice(text)
-        }
-      })
-    },
-    // 读缓存的 App Store 价格：页面加载阶段用它展示，不触碰 StoreKit
-    readCachedVipPrice(){
-      try {
-        return localStorage.getItem(VIP_PRICE_CACHE_KEY) || ''
-      } catch (e) {
-        return ''
-      }
-    },
-    writeCachedVipPrice(text){
-      try {
-        if (text) localStorage.setItem(VIP_PRICE_CACHE_KEY, text)
-      } catch (e) {}
-    },
-    // 会员年费：价格取自 App Store 的本地化价格（App Store Connect 调价 / 不同区域货币自动跟随）。
-    // 只在用户点击「立即开通」时调用：页面加载阶段不初始化 StoreKit，避免自动发起购买；
-    // 取到的真价写进缓存，之后进页面就能直接展示真价，且仍不碰 StoreKit。
-    loadVipPrice(){
-      if (!isNative()) return Promise.resolve()
-      return iap.getPrice(iap.IAP_PRODUCTS.VIP_YEARLY).then(text => {
-        if (text){
-          this.vipPriceText = text
-          this.writeCachedVipPrice(text)
-        }
-      }).catch(() => {})
-    }
   },
   created () {
     if (this.user){
@@ -483,21 +584,22 @@ export default {
       this.avatarUrl = this.user.avatarUrl
     }
     this.syncRecentVisitedSwitch()
-    // 先用缓存的真价兜底，再只读刷新一次真价（不初始化内购、不会自动发起购买）
-    this.vipPriceText = this.readCachedVipPrice()
-    this.loadVipPriceOnly()
     this.registerEvent()
-    // 上次付款后没 finish 的交易，进本页时自动补一次校验发货
-    iap.setApprovedHandler(payload => {
-      this.verifyAndDeliver(payload, '尊贵会员已开通')
-    })
+    const query = this.$route.query
+    if (query && query.space_id){
+      this.spaceId = query.space_id
+      this.spaceIsPrayer = !!(this.fromPrayerScene || query.kind === 'prayer')
+      this.getDetail().then(() => this.initProducts())
+    } else if (this.fromPrayerScene) {
+      this.loadPrayerMall()
+    }
   },
   mounted () {
   },
   beforeDestroy(){
+    clearTimeout(this._debugTimer)
     eventHub.$off(constant.EVENT_PAY_SUCCESS,this.updateInfo)
     eventHub.$off(constant.EVENT_IMAGE_CROP_COMPLETE,this.updateAvatarData)
-    iap.setApprovedHandler(null)
   }
 }
 </script>
@@ -511,185 +613,187 @@ export default {
     height: 100%;
     .user-center-wrapper{
       background: @BG_WHITE;
+      flex: 1;
+      overflow-y: auto;
 
-      /deep/.van-cell__value{
-        display: flex;
-        align-items: center;
-        .avatar-box{
-          .avatar{
-            width:50px;
-            height:50px;
-            border-radius:50%;
-            flex-shrink:0;
-          }
-        }
-
-        .name-wrapper{
-          margin-left: 12px;
-          .name{
-            font-size: 14px;
-            color: @FONT_THIRD_COLOR;
-          }
-          // 用户名后的 ID（替代原独立"账号ID"行）
-          .user-id{
-            margin-left: 4px;
-            font-size: 12px;
-            color: @FONT_FOUR_COLOR;
-          }
-          .iconfont{
-            margin-left: 8px;
-            font-size: 14px;
-            color: @FONT_THIRD_COLOR;
-          }
-          .name-input{
-            padding-left: 0;
-          }
-        }
-        .charge-remain{
-          font-weight: bold;
-        }
-      }
-      /* 尊贵会员卡片：淡金底 + VIP 徽标 + 状态标签 + 主按钮，恢复购买降级为底部文字链 */
-      .vip-card{
-        /* 通栏整条：去掉左右外边距与圆角，横向铺满、与上下行左右对齐 */
-        margin: 12px 0;
-        padding: 16px;
-        border-radius: 0;
+      /* 账户卡片：延续原会员卡片的淡金通栏布局，承载用户信息、云币余额与充值/流水入口 */
+      .account-card{
+        margin: 0 0 12px;
         background: linear-gradient(135deg, #fdf7ec 0%, #f8ecd7 100%);
         box-shadow: 0 2px 10px rgba(196, 130, 44, 0.12);
-        /deep/.van-cell__value{
-          display: block;
-        }
-        .vip-head{
+        .account-user{
           display: flex;
           align-items: center;
+          padding: 16px;
+          .avatar-box{
+            .avatar{
+              width: 50px;
+              height: 50px;
+              border-radius: 50%;
+              flex-shrink: 0;
+            }
+          }
+          .name-wrapper{
+            flex: 1;
+            min-width: 0;
+            margin-left: 12px;
+            .name{
+              font-size: 14px;
+              font-weight: 600;
+              color: @FONT_SECOND_COLOR;
+            }
+            .user-id{
+              margin-left: 4px;
+              font-size: 12px;
+              color: @FONT_FOUR_COLOR;
+            }
+            .iconfont{
+              margin-left: 8px;
+              font-size: 14px;
+              color: @FONT_THIRD_COLOR;
+            }
+            .name-input{
+              padding-left: 0;
+            }
+          }
+          .logout-btn{
+            flex-shrink: 0;
+            color: #d43c33;
+            border: 1px solid #d43c33;
+          }
         }
-        .vip-logo{
-          flex-shrink: 0;
-          width: 40px;
-          height: 40px;
-          border-radius: 10px;
+        .account-asset{
+          padding: 14px 16px 16px;
+          border-top: 1px solid rgba(196, 130, 44, 0.18);
+          .asset-top{
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+          }
+          .asset-label{
+            font-size: 13px;
+            color: #9a8663;
+          }
+          .asset-balance{
+            display: flex;
+            align-items: baseline;
+            strong{
+              font-size: 30px;
+              font-weight: 700;
+              color: @SECOND_THEME_COLOR;
+              line-height: 1;
+            }
+            span{
+              margin-left: 4px;
+              font-size: 13px;
+              color: #9a8663;
+            }
+          }
+          .asset-tip{
+            margin-top: 8px;
+            font-size: 11px;
+            line-height: 1.5;
+            color: #b7a582;
+          }
+          .asset-actions{
+            margin-top: 14px;
+            display: flex;
+            gap: 10px;
+          }
+          .asset-btn{
+            flex: 1;
+            height: 36px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            &:active{
+              opacity: 0.85;
+            }
+            &.asset-btn--primary{
+              border: none;
+              color: @FONT_WHITE_COLOR;
+              background: linear-gradient(135deg, #dda94f 0%, @SECOND_THEME_COLOR 100%);
+              box-shadow: 0 2px 8px rgba(196, 130, 44, 0.25);
+            }
+            &.asset-btn--secondary{
+              border: 1px solid rgba(196, 130, 44, 0.5);
+              color: @SECOND_THEME_COLOR;
+              background: rgba(255, 255, 255, 0.45);
+            }
+          }
+        }
+      }
+      /* 祭奠物品：与原祭奠物品页保持一致的列表样式 */
+      .offering-section{
+        background: @BG_WHITE;
+        .mall-title-cell{
+          padding: 12px 16px 8px;
+        }
+        .mall-heading{
           display: flex;
           align-items: center;
-          justify-content: center;
-          font-size: 12px;
-          font-weight: 700;
-          letter-spacing: 0.5px;
-          color: @FONT_WHITE_COLOR;
-          background: linear-gradient(135deg, #e9c483 0%, @SECOND_THEME_COLOR 100%);
-          box-shadow: 0 2px 6px rgba(196, 130, 44, 0.35);
-        }
-        .vip-info{
-          flex: 1;
-          min-width: 0;
-          margin-left: 12px;
-        }
-        .vip-title{
-          display: flex;
-          align-items: center;
+          justify-content: space-between;
           font-size: 15px;
           font-weight: 600;
           color: @FONT_SECOND_COLOR;
-        }
-        .vip-state{
-          margin-left: 8px;
-          padding: 1px 6px;
-          border-radius: 4px;
-          font-size: 11px;
-          font-weight: 400;
-          color: @FONT_THIRD_COLOR;
-          background: rgba(0, 0, 0, 0.06);
-          &.is-active{
-            color: @FONT_WHITE_COLOR;
-            background: @SECOND_THEME_COLOR;
-          }
-        }
-        .vip-desc{
-          margin-top: 5px;
-          font-size: 12px;
-          color: #9a8663;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .vip-btn{
-          flex-shrink: 0;
-          margin-left: 12px;
-          height: 30px;
-          padding: 0 16px;
-          font-size: 13px;
-          color: @FONT_WHITE_COLOR;
-          border: none;
-          background: linear-gradient(135deg, #dda94f 0%, @SECOND_THEME_COLOR 100%);
-          box-shadow: 0 2px 8px rgba(196, 130, 44, 0.3);
-        }
-        /* 订阅周期：审核 3.1.2 要求明确披露订阅长度 */
-        .vip-period{
-          margin-top: 10px;
-          font-size: 13px;
-          color: #9a8663;
-        }
-        /* 价格：Apple 3.1.2(c) 要求为最醒目元素（大字、金色、加粗） */
-        .vip-price{
-          margin-top: 12px;
-          display: flex;
-          align-items: baseline;
-          .price-amount{
-            font-size: 30px;
-            font-weight: 700;
+          .mall-space{
+            font-size: 13px;
+            font-weight: 400;
             color: @SECOND_THEME_COLOR;
           }
-          .price-unit{
-            margin-left: 2px;
-            font-size: 14px;
-            color: #9a8663;
+        }
+        .van-cell-group__title{
+          color: @FONT_SECOND_COLOR;
+        }
+        .product-cell{
+          .van-cell__value{
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
           }
-        }
-        /* 权益说明：明确花钱能得到什么 */
-        .vip-benefits{
-          margin-top: 8px;
-          font-size: 13px;
-          line-height: 1.5;
-          color: #9a8663;
-        }
-        /* 自动续订披露（小字、浅色，Apple 3.1.2(c) 强制要求） */
-        .vip-renew{
-          margin-top: 6px;
-          font-size: 11px;
-          line-height: 1.4;
-          color: #b7a582;
-        }
-        .vip-restore{
-          margin-top: 14px;
-          padding-top: 12px;
-          border-top: 1px solid rgba(196, 130, 44, 0.18);
-          text-align: center;
-          font-size: 13px;
-          color: @SECOND_THEME_COLOR;
-          &:active{
-            opacity: 0.6;
+          .product-top{
+            width: 100%;
+            display: flex;
+            align-items: center;
+          }
+          .purchase-btn{
+            min-width: 64px;
+            margin-left: auto;
+            color: @SECOND_THEME_COLOR;
+            border: 1px solid @SECOND_THEME_COLOR;
           }
         }
       }
-      .logout-btn{
-        margin-left: auto;
-        color: #d43c33;
-        border: 1px solid #d43c33;
-      }
-      .charge-cell{
-        /deep/.van-cell__value{
-          flex-wrap: wrap;
-          justify-content: space-between;
-        }
-        .charge-remain-wrapper{
-          flex-shrink: 0;
-        }
-        .charge-btn-wrapper{
-          flex-shrink: 0;
-          .charge-btn{
-            color: @FONT_WHITE_COLOR;
-            background: @SECOND_THEME_COLOR;
+      /* 纪念馆统计区块：仅纪念馆来源展示 */
+      .analyze{
+        font-size: 14px;
+        background: @BG_WHITE;
+        margin: 12px 0 0;
+        padding: 8px 16px;
+        color: @FONT_SECOND_COLOR;
+        p{
+          min-height: 24px;
+          line-height: 24px;
+          .num{
+            font-weight: bold;
           }
+        }
+        .label{
+          font-size: 16px;
+          line-height: 22px;
+          margin-bottom: 12px;
+        }
+        .iconfont{
+          color: @FONT_THIRD_COLOR;
+          margin: 0 12px;
+        }
+        .create-info{
+          margin-top: 12px;
+          font-size: 12px;
+          color: @FONT_FOUR_COLOR;
+        }
+        .view-log{
+          color: @MAIN_THEME_COLOR;
         }
       }
       .lang-cell{
@@ -721,6 +825,13 @@ export default {
           color: #d43c33;
           font-size: 14px;
         }
+      }
+    }
+    .visited-tip-popup-area{
+      .text{
+        padding: 60px 20px;
+        color: @FONT_THIRD_COLOR;
+        font-size: 14px;
       }
     }
   }

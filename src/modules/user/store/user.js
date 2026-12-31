@@ -94,6 +94,10 @@ const actions = {
   loginWithUid ({commit, state ,dispatch}, {uid}){
     return new Promise((resolve, reject) => {
       $API.user.loginWithUid({uid},rsp=>{
+        if (!rsp || !rsp.user || !rsp.token){
+          reject(new Error((rsp && rsp.error) || 'UID 登录失败，请重试'))
+          return
+        }
         commit(types.UPDATE_USER,rsp)
         dispatch('getUserSetting');
         if(rsp.merchant_id){

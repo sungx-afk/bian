@@ -128,6 +128,7 @@
   import constant from '@/config/constant'
   import config_server from '@/config/config'
   import Item from '@/modules/widget/space/Item'
+  import PrayerApi from '@/modules/prayer/api'
   import Guide from '@/modules/widget/guide/Guide'  // 引导页组件
   import * as auth from '@/native/auth'             // 登录桥接（App 走 Apple 登录）
 
@@ -151,6 +152,8 @@
     data(){
       return {
         list:[],
+        memorialSpaces:[],
+        prayerSpaces:[],
         visitedList:[],
         publicList:[],
         isShowMoreMenu:false,
@@ -199,6 +202,8 @@
         if (!newVal){
           this.loginState = LoginState.UNDO
           this.list = []
+          this.memorialSpaces = []
+          this.prayerSpaces = []
           this.visitedList = []
           return
         }
@@ -259,12 +264,32 @@
         }
       },
       getSpacesPersonal(){
+        // 共用一个馆列表：纪念馆（/spaces）与祈福馆（/prayer/spaces）合并展示，
+        // 用 spaceKind 区分类型，点击后分别进入各自的祭拜页 / 祈福页。
         $API.home.getSpaceList((rsp)=>{
-          this.list = rsp
+          const memorialList = (rsp || []).map(item => Object.assign({}, item, { spaceKind: item.spaceKind || 'MEMORIAL' }))
+          this.mergeSpaceList(memorialList, this.prayerSpaces)
           this.listLoaded = true
         },(error)=>{
           console.log("error:",error)
+          this.listLoaded = true
         })
+        PrayerApi.listSpaces().then(rsp=>{
+          this.prayerSpaces = (rsp || []).map(item => Object.assign({}, item, { spaceKind: 'PRAYER' }))
+          this.mergeSpaceList(this.memorialSpaces, this.prayerSpaces)
+        }).catch(error=>{
+          console.log("prayer spaces error:",error)
+        })
+      },
+      mergeSpaceList(memorialList, prayerList){
+        this.memorialSpaces = memorialList || []
+        this.prayerSpaces = prayerList || []
+        const timeOf = (item) => {
+          const raw = item.createDate || item.create_date || 0
+          const n = new Date(raw).getTime()
+          return isNaN(n) ? Number(raw) || 0 : n
+        }
+        this.list = this.memorialSpaces.concat(this.prayerSpaces).sort((a,b) => timeOf(b) - timeOf(a))
       },
       getSpacesPublic(){
         $API.home.getSpacesPublic({start:0,limit:6},(rsp)=>{
@@ -291,6 +316,10 @@
           console.log("error:",error)
         })
       },
+      goPrayer(){
+        this.isShowMoreMenu = false
+        Link('/prayer', {picker: '1'})
+      },
       createSpace(){
         this.actions = [{
           id:'kinsfolk',
@@ -302,6 +331,11 @@
         this.showAction = true
       },
       goSpaceDetail(item){
+        // 祈福馆与纪念馆共用一个列表，但各自进入独立的祈福页 / 祭拜页
+        if (item && item.spaceKind === 'PRAYER'){
+          Link(`/prayer/${item.id}`)
+          return
+        }
         //this.tryHandleBgm(item)
         // 进馆前把列表项已带的主题信息(backgroundId)透传，供祭拜页首帧直接用，避免闪默认主题
         setPendingBackgroundId(item)
@@ -318,6 +352,10 @@
         this.showAction = false
         this.actions = []
         let menu = item.id
+        if (menu === 'create_prayer'){
+          this.goPrayer()
+          return
+        }
         if(menu == 'setting' || menu == 'order'){
           if(menu == 'setting'){
             Link(`/mortuary/setting`)
@@ -351,6 +389,9 @@
         this.menuList = [ {
           id:'create',
           name: '创建纪念馆',
+        },{
+          id:'create_prayer',
+          name: '创建祈福',
         }]
         // 云追悼会（讣告）属中文语境功能，非中文语言（ja/en/ko）下隐藏入口
         if (this.$isChineseLocale){
@@ -408,6 +449,21 @@
             name:'删除访问记录',
             data:item
           }]
+        }else if (this.isPrayerSpace(item)){
+          // 祈福馆独立的修改/删除入口，纪念馆管理菜单不变
+          this.menuList = [ {
+            id:'enter_prayer',
+            name:'进入祈福',
+            data:item
+          },{
+            id:'modify_prayer',
+            name:'修改祈福对象',
+            data:item
+          },{
+            id:'delete_prayer',
+            name:'删除祈福对象',
+            data:item
+          }]
         }else if (this.isSpaceCreator(item)){
           this.menuList = [ {
             id:'modify_space',
@@ -421,8 +477,11 @@
         }
         this.isShowMoreMenu = true
       },
+      isPrayerSpace(item){
+        return !!(item && item.spaceKind === 'PRAYER')
+      },
       isSpaceCreator(item){
-        return !!(this.user && item && item.creatorId === this.user.id)
+        return !!(this.user && item && item.creatorId != null && String(item.creatorId) === String(this.user.id))
       },
       moreMenuPressed(menu){
         this.isShowMoreMenu = false
@@ -436,6 +495,18 @@
         switch (menu.id) {
           case 'create':
             this.createSpace()
+            break
+          case 'create_prayer':
+            this.goPrayer()
+            break
+          case 'enter_prayer':
+            this.goSpaceDetail(menu.data)
+            break
+          case 'modify_prayer':
+            Link(`/prayer/${menu.data.id}`, {change: '1'})
+            break
+          case 'delete_prayer':
+            this.deletePrayerSpace(menu.data)
             break
           case 'feedback':
             this.goFeedback()
@@ -499,6 +570,21 @@
         this.deleteTarget = space
         this.showDeleteDialog = true
         this.showKeyboard = true
+      },
+      deletePrayerSpace(item){
+        if (!item || !item.id) return
+        this.$dialog.confirm({
+          title: this.$t('删除'),
+          message: this.$t('删除当前祈福对象后不可恢复，确定删除吗？')
+        }).then(() => {
+          PrayerApi.deleteSpace(item.id).then(() => {
+            this.prayerSpaces = this.prayerSpaces.filter(row => String(row.id) !== String(item.id))
+            this.mergeSpaceList(this.memorialSpaces, this.prayerSpaces)
+            this.$toast(this.$t('删除成功'))
+          }).catch(() => {
+            this.$toast(this.$t('删除失败，请稍后重试'))
+          })
+        }).catch(() => {})
       },
       resetDeleteInfo(){
         this.confirmValue = ''

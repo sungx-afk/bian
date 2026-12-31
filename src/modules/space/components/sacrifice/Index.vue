@@ -266,7 +266,7 @@
 
   import Message from '../Message';
   import ChangeMingDeng from './ChangeMingDeng.vue';
-  import { isNativeIOS } from '@/native/platform';
+  import { isNative, isNativeIOS } from '@/native/platform';
   import { shareToWechat, buildWechatShareLink } from '@/native/wechat';
   // 全页烛火共用一个 PIXI 应用（见 flameLayer.js），避免每个烛火各占一个 WebGL 上下文
   import flameLayer from './flameLayer';
@@ -560,7 +560,7 @@
             if (resp && resp.errorCode == -9999) {
               this.$toast(t(resp.error));
               setTimeout(() => {
-                Link(`/store/info?space_id=${this.spaceId}`);
+                Link(isNative() ? '/points' : `/store/info?space_id=${this.spaceId}`);
               }, 2000)
             } else {
               this.$toast(t((resp && (resp.error || resp.message)) || t('购买失败，请稍后重试')));

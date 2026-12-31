@@ -25,7 +25,7 @@
         {{ $t('Apple 登录同时用于注册账号。') }}
       </p>
 
-      <div class="login-divider" v-if="isDebug"><span>{{ $t('其他登录方式') }}</span></div>
+      <div class="login-divider" v-if="isDebug"><span>{{ $t('调试模式') }} · {{ $t('其他登录方式') }}</span></div>
 
       <div class="login-uid" v-if="isDebug">
         <input
@@ -62,8 +62,8 @@ export default {
   },
   computed: {
     isDebug () {
-      // 保留 UID 登录代码，仅按配置隐藏入口
-      return !!config_server.showUidDebugLogin
+      // 调试模式（dev / 本地浏览器 / ?debug=1）或手动开启配置时显示 UID 登录
+      return !!(config_server.showUidDebugLogin || config_server.debugMode)
     },
     ...mapGetters({ user: 'userStore/user' })
   },
@@ -102,7 +102,7 @@ export default {
         await this.$store.dispatch('userStore/loginWithUid', { uid: this.uid })
         this.goAfterLogin()
       } catch (e) {
-        this.$toast && this.$toast(t('UID 登录失败，请重试'))
+        this.$toast && this.$toast(t(e && e.message) || t('UID 登录失败，请重试'))
       }
     }
   }

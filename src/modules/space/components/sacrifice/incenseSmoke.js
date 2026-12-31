@@ -470,11 +470,9 @@ const SMOKE_BASE = {
 
 // Reference coordinate window we map onto this canvas. The emitters sit at the
 // bottom; smoke rises toward smaller y (up).
-// The three stick tips in item_xiang_parallel_violet_v2.png (1024x1536) sit at
-// x ~= 444 / 513 / 581, which on the 42px box (background-size auto 100%,
-// centered) lands at ~17.4 / 21 / 24.7 css px. The window below maps the
-// emitters (x 604/637/670) onto those tightened positions, while the vertical
-// scale is kept independent so the plume keeps its full height.
+// The three stick centers in item_xiang_parallel_green.png (1024x1536) sit at
+// x ~= 329 / 512 / 695, which on the centered 42x82px sprite lands at
+// ~11.2 / 21 / 30.8 css px. The emitters below map directly to those positions.
 const EMIT_Y = 1714;                 // emit origin (bottom of window)
 const WORLD_XMIN = 464.7;            // left edge of window
 const WORLD_W = 343;                 // window width in reference px (maps onto stick tips)
@@ -484,7 +482,7 @@ const SMOKE_WIDTH_SCALE = 2;         // widen each plume without increasing opac
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export default class IncenseSmoke {
-  constructor(canvas) {
+  constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.ctx = canvas && canvas.getContext('2d');
     // Display size stays the same as the old ribbon so the layout is untouched.
@@ -508,11 +506,13 @@ export default class IncenseSmoke {
     this.scaleX = this.canvas.width / WORLD_W;
     this.scaleY = this.canvas.height / WORLD_H;
 
-    this.system = new Particles.ParticleSystem([
-      Object.assign({}, SMOKE_BASE, { name: '左香', x: 604, y: EMIT_Y }),
-      Object.assign({}, SMOKE_BASE, { name: '中香', x: 637, y: EMIT_Y }),
-      Object.assign({}, SMOKE_BASE, { name: '右香', x: 670, y: EMIT_Y }),
-    ]);
+    // 三路烟的参数完全不变；只支持按索引取单路，供祈福页像 bian-mobile 那样分三个画布定位。
+    const emitterX = [556, 636, 717];
+    const emitterNames = ['左香', '中香', '右香'];
+    const emitterIndexes = options.emitterIndex == null ? [0, 1, 2] : [options.emitterIndex];
+    this.system = new Particles.ParticleSystem(emitterIndexes.map(index =>
+      Object.assign({}, SMOKE_BASE, { name: emitterNames[index], x: emitterX[index], y: EMIT_Y })
+    ));
     this.system.prewarm(3); // start with the smoke already lit
 
     this.loop = this.loop.bind(this);
