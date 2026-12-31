@@ -557,6 +557,8 @@
       // 注意：不能用 window.prompt，WKWebView 默认不弹 prompt，点了会毫无反应。
       // 仅用于 iOS 自签包/内测包验证功能，正式版走 Apple 登录与微信 OpenSDK。
       debugLogin(){
+        // 正式包隐藏 UID 调试弹层；内测时在 config_server.showUidDebugLogin 打开
+        if (!config_server.showUidDebugLogin) return
         this.debugUid = ''
         this.showDebugLogin = true
       },

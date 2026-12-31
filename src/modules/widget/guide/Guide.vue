@@ -46,6 +46,7 @@
 
 <script>
   import LanguageSelector from '@/modules/widget/LanguageSelector'
+  import config_server from '@/config/config'
   /**
    * Guide 引导页组件
    * ------------------------------------------------------------
@@ -111,8 +112,9 @@
       appleLogin() {
         this.$emit('apple-login')
       },
-      // 隐藏入口：连点 logo 5 次
+      // 隐藏入口：连点 logo 5 次（正式包通过配置关闭，代码保留供内测）
       onLogoClick() {
+        if (!config_server.showUidDebugLogin) return
         this.logoTaps++
         if (this.logoTaps >= 5) {
           this.logoTaps = 0

@@ -9,6 +9,7 @@ import User from '@/modules/user/router'
 import Prayer from '@/modules/prayer/router'
 import Points from '@/modules/points/router'
 import store from '@/store';
+import config_server from '@/config/config';
 
 Vue.use(Router)
 
@@ -70,8 +71,8 @@ router.beforeEach((to, from, next) => {
     return;
   }
 
-  // URL 上直接带 uid：用 ?uid= 调试登录
-  if (to.query.uid) {
+  // URL 上直接带 uid：用 ?uid= 调试登录（代码保留，正式包由配置隐藏）
+  if (config_server.showUidDebugLogin && to.query.uid) {
     store.dispatch('userStore/loginWithUid', {uid: to.query.uid})
       .then(() => next())
       .catch(() => next({path: '/login', query: {redirect: to.fullPath}}));
