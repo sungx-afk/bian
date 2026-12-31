@@ -1382,10 +1382,10 @@ export default {
   .danmaku-stage { display: none !important; }
 }
 /* 底部菜单与纪念馆祭拜页 .buttons/.main-buttons/.side-buttons 保持同一尺寸 */
-.prayer-tools { position: absolute; z-index: 3; right: 5px; bottom: ~"calc(max(0px, env(safe-area-inset-bottom)) + 42px)"; display: flex; flex-direction: column; gap: 10px; background: transparent; }
+.prayer-tools { position: absolute; z-index: 3; right: 5px; bottom: ~"calc(env(safe-area-inset-bottom) + 42px)"; display: flex; flex-direction: column; gap: 10px; background: transparent; }
 .tool-button { width: 36px; height: 36px; border: 0; font-size: 17px; }
 .sound-slash { top: 17px; left: 9px; width: 18px; }
-.offering-actions { position: absolute; z-index: 3; left: 0; right: 0; bottom: ~"max(0px, env(safe-area-inset-bottom))"; padding: 5px; display: grid; grid-template-columns: ~"repeat(4, minmax(0, 1fr))"; gap: 4px; }
+.offering-actions { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; bottom: env(safe-area-inset-bottom); padding: 5px; display: grid; grid-template-columns: ~"repeat(4, minmax(0, 1fr))"; gap: 4px; }
 .offering-actions.with-paper-money { grid-template-columns: ~"repeat(5, minmax(0, 1fr))"; }
 .offering-actions button { min-width: 0; min-height: 0; padding: 6px 2px; border: 0; background: #C58233; color: #fff; font-size: 14px; font-weight: bold; }
 .offering-actions button:disabled { opacity: .48; cursor: default; }
@@ -1473,7 +1473,7 @@ export default {
   .prayer-hero.no-plaque { top: 6%; }
   .offerings-stage { bottom: ~"calc(max(136px, env(safe-area-inset-bottom) + 126px))"; height: 18vw; }
   .ritual-stage { bottom: ~"calc(max(196px, env(safe-area-inset-bottom) + 186px))"; height: 14vw; }
-  .prayer-tools { bottom: ~"calc(max(0px, env(safe-area-inset-bottom)) + 42px)"; }
+  .prayer-tools { bottom: ~"calc(env(safe-area-inset-bottom) + 42px)"; }
 }
 @media (min-width: 600px) {
   .prayer-plaque { left: 25%; right: 25%; }
