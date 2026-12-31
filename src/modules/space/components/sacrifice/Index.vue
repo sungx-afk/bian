@@ -470,19 +470,9 @@
       supportPay(){
         return config_server.supportPay
       },
-      // 全局开关：关闭后祭拜页不再出现云币，只有会员(VIP)概念
+      // 是否展示「云币」概念（按次扣点模式开启）
       supportPoint(){
         return !!config_server.supportPoint
-      },
-      // 会员 = 馆级 VIP（旧的商品 item-space-vip）或用户级 VIP（iOS 订阅，全站通用）
-      isVipSpace(){
-        return (this.space && this.space.vip == 1) || (this.user && this.user.vip == 1)
-      },
-      // 免费馆：后端在馆信息里给出的标识（创建人 Apple VIP 生效时置 true）。
-      // 兜底兼容旧逻辑：馆级 VIP（space.vip==1）或当前用户级 VIP（user.vip==1）也视为免费馆。
-      // 前端与后端都以此决定是否拦截祭品付费（见需求：plat=IOS + 创建人 VIP → 免费馆）。
-      isFreeHall(){
-        return !!(this.space && this.space.isFreeHall) || this.isVipSpace
       },
       // 来自 iOS 平台（request 带 plat=IOS）的用户：上香/点烛等免费逻辑生效
       isAppleUser(){
@@ -554,15 +544,6 @@
           return;
         }
         let that = this;
-        // 无云币模式：非免费馆不使用收费祭品，引导开通会员（iOS 走内购）
-        // Apple 来源用户的上香、点烛不判断花费，直接放过
-        if (!this.isAppleFree(productId) && !this.supportPoint && !this.isFreeHall && this.space && this.space.type !== 2){
-          this.$toast(t('开通会员后，本馆祭奠物品免费使用'))
-          setTimeout(() => {
-            Link(`/store/info?space_id=${this.spaceId}`)
-          }, 800)
-          return
-        }
         // 祭品（云币）购买：纯网络请求，不加 loading 遮罩（buyBusy 仅用于防重复点击）
         this.buyBusy = true
         const params = {spaceId: that.spaceId, productId: productId};
@@ -612,8 +593,8 @@
           this.currentProduct = {
             name:'点烛',
             duration:'1天',
-            // Apple 来源用户免费 / 免费馆免费
-            point:(this.isAppleFree('item-la-zu') || this.isFreeHall) ? 0 : (this.space.type == 2?0:3)
+            // Apple 来源用户免费
+            point:this.isAppleFree('item-la-zu') ? 0 : (this.space.type == 2?0:3)
           }
           this.action = this.doDianlazu
         }else {
@@ -625,7 +606,7 @@
         let that = this;
         const createsCandle = this.memorialStyle === 'western';
         this.buy('item-la-zu', () => {
-          if (this.space.type !== 2 && this.supportPay && this.supportPoint && !this.isFreeHall && !this.isAppleFree('item-la-zu')) {
+          if (this.space.type !== 2 && this.supportPay && this.supportPoint && !this.isAppleFree('item-la-zu')) {
             this.$notify({
               type: 'info',
               message: t('-3 云币'),
@@ -685,7 +666,7 @@
       doFlower(){
         let that = this;
         this.buy('item-xuan-hua', () => {
-          if (this.space.type !== 2 && this.supportPay && this.supportPoint && !this.isFreeHall){
+          if (this.space.type !== 2 && this.supportPay && this.supportPoint){
             this.$notify({
               type:'info',
               message: t('-9 云币'),
@@ -724,7 +705,7 @@
       doShaozhi(){
         let that = this;
         this.buy('item-zhi-qian', () => {
-          if (this.space.type !== 2 && this.supportPay && this.supportPoint && !this.isFreeHall) {
+          if (this.space.type !== 2 && this.supportPay && this.supportPoint) {
             this.$notify({
               type: 'info',
               message: t('-8 云币'),

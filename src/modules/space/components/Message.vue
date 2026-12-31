@@ -76,13 +76,9 @@
         supportPay(){
           return config_server.supportPay
         },
-        // 会员 = 馆级 VIP（旧的商品 item-space-vip）或用户级 VIP（iOS 订阅，全站通用）
-        isVipSpace(){
-          return (this.space && this.space.vip == 1) || (this.user && this.user.vip == 1)
-        },
         showPoint(){
-          // 全局关闭云币概念后，弹窗里不再出现点数
-          return !!config_server.supportPoint && this.supportPay && !this.isVipSpace
+          // 按次扣点模式：弹窗展示本次将扣除的云币数
+          return !!config_server.supportPoint && this.supportPay
         }
       },
       methods:{

@@ -2,14 +2,11 @@ const config_server = {
   domain:'https://ba.yugusoft.com',
   wechatAppId:'wxdb43de2e1083005a',
   supportPay:true,
-  // 是否启用「云币」虚拟货币概念：
-  //   true  = 老模式：余额/充值/扣费，祭品按点数扣云币
-  //   false = 新模式：全站不出现云币，只有「是否为会员(VIP)」——
-  //           VIP 祭品免费，非 VIP 引导开通会员（iOS 走 App Store 内购）
-  // iOS 上架必须 false：App 内不得出现第三方支付购买虚拟货币（审核 3.1.1）
-  supportPoint:false,
-  // 账号设置页单独展示「云币余额 + 充值 + 祭奠物品列表」。
-  // 与 supportPoint 解耦：不影响馆内商城的会员模式；如需上架前隐藏，改为 false。
+  // 是否启用「云币」虚拟货币概念：true = 按次扣点模式（买点数/云币，祭品与祈福按次扣点）。
+  // 已移除 VIP 会员订阅，全站统一走云币余额 + 充值 + 按次扣费；
+  // 充值支持 Apple IAP 消耗型点数价签与微信充值，均入账到同一 user.point 云币余额。
+  supportPoint:true,
+  // 账号设置页展示「云币余额 + 充值 + 祭奠物品列表」。
   supportUserCenterMall:true,
   supportFeedback:true,
   supportNotice:true,

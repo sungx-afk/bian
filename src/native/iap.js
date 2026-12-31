@@ -6,21 +6,18 @@ import { isNative } from './platform'
 // 直接取 window.Capacitor.Plugins.BianProductPrice 是 undefined（那时会静默回退到兜底价）。
 const BianProductPrice = registerPlugin('BianProductPrice')
 
-// App Store 商品 ID（与 Apple Developer / App Store Connect 里配置的一致）
-export const IAP_PRODUCTS = {
-  VIP_YEARLY: 'com.yugusoft.bian.yearly'   // 会员 按年（自动续期订阅）
-}
-
-// 云币充值：消耗型内购（非订阅），与 App Store Connect 商品 ID 一一对应
+// 云币充值：消耗型内购（非订阅），与 App Store Connect 的 5 个价签一一对应
 export const QIFU_POINT_PRODUCTS = {
-  POINT_100: 'com.yugusoft.bian.qifu.points_100',
-  POINT_500: 'com.yugusoft.bian.qifu.points_500',
-  POINT_1000: 'com.yugusoft.bian.qifu.points_1000',
-  POINT_2000: 'com.yugusoft.bian.qifu.points_2000'
+  POINT_10: 'com.yugusoft.bian.points_10',
+  POINT_100: 'com.yugusoft.bian.points_100',
+  POINT_500: 'com.yugusoft.bian.points_500',
+  POINT_1000: 'com.yugusoft.bian.points_1000',
+  POINT_2000: 'com.yugusoft.bian.points_2000'
 }
 
 const CONSUMABLE_PRODUCT_IDS = Object.keys(QIFU_POINT_PRODUCTS).map(k => QIFU_POINT_PRODUCTS[k])
-const ALL_PRODUCTS = Object.keys(IAP_PRODUCTS).map(k => IAP_PRODUCTS[k])
+// 已移除 VIP 年订阅，全部商品都是消耗型点数
+const ALL_PRODUCTS = CONSUMABLE_PRODUCT_IDS
 
 /**
  * 内购封装（cordova-plugin-purchase v13 / CdvPurchase）
@@ -210,7 +207,7 @@ function ensureInit(products) {
   if (initPromise) return initPromise
   initPromise = (async () => {
     const C = cdv()
-    if (!C || !C.store) throw new Error('内购插件未加载，App 内暂不能开通会员')
+    if (!C || !C.store) throw new Error('内购插件未加载，App 内暂不能购买点数')
     const store = C.store
     const { Platform, LogLevel } = constants()
 

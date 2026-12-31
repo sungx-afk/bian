@@ -61,8 +61,9 @@ import { isNative } from '@/native/platform'
 import * as iap from '@/native/iap'
 import { openLegalDoc } from '@/config/utils'
 
-// 云币充值档位：与 App Store Connect 的四个消耗型商品一一对应
+// 云币充值档位：与 App Store Connect 的五个消耗型商品一一对应
 const POINT_PRODUCTS = [
+  { productId: iap.QIFU_POINT_PRODUCTS.POINT_10, points: 10 },
   { productId: iap.QIFU_POINT_PRODUCTS.POINT_100, points: 100 },
   { productId: iap.QIFU_POINT_PRODUCTS.POINT_500, points: 500 },
   { productId: iap.QIFU_POINT_PRODUCTS.POINT_1000, points: 1000 },

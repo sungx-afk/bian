@@ -109,10 +109,6 @@ import PrayerApi from '@/modules/prayer/api'
 import { isNative } from '@/native/platform'
 import * as iap from '@/native/iap'
 
-// App Store 真实价格的本地缓存 key：与 store/Info.vue 共用，页面加载时直接展示真价，
-// 既不初始化 StoreKit，也不会把上次未结束的交易重新投递（不会自动发起购买）
-const VIP_PRICE_CACHE_KEY = 'bian.vip.yearly.price'
-
 export default {
   name: 'UserCenter',
   components: {
@@ -141,12 +137,7 @@ export default {
       pointsPriceText: '',
       // 资产卡片展示的祈福点数余额（来自 /qifu/points/wallet）
       pointBalance: 0,
-      iconMoney:'https://static-app01.yugusoft.com/bian/money.png',
-      // 会员开通/恢复购买过程中的 loading 态：点击按钮到后端校验发货结束期间为 true，
-      // 既驱动按钮 loading 防重复点击，也由 verifyAndDeliver 用来显示页面级 Toast.loading 遮罩
-      vipBusy:false,
-      // 会员年费：App Store 本地化价格（如 ¥199.00），取自 StoreKit / 本地缓存
-      vipPriceText:''
+      iconMoney:'https://static-app01.yugusoft.com/bian/money.png'
     }
   },
   computed: {
@@ -156,7 +147,7 @@ export default {
     supportPay(){
       return config_server.supportPay
     },
-    // 是否展示「云币」概念：关闭后全站只有会员(VIP)概念
+    // 是否展示「云币」概念（按次扣点模式开启）
     supportPoint(){
       return !!config_server.supportPoint
     },
@@ -404,9 +395,8 @@ export default {
         this.$toast && this.$toast(t('请先选择祈福对象'))
         return
       }
-      const isVip = !!(this.user && this.user.vip == 1)
       const point = Number(product.point || 0)
-      if (!isVip && this.user && Number(this.user.point || 0) < point){
+      if (this.user && Number(this.user.point || 0) < point){
         this.$toast && this.$toast(t('余额不足，请先充值'))
         return
       }
@@ -529,156 +519,22 @@ export default {
         console.warn('更新用户语言失败:', error)
       })
     },
-    // ============ 账号级会员（尊贵会员）开通：参照 store/Info.vue 的 iOS 内购流程 ============
-    // 会员是用户级的（user.vip），不绑定具体纪念馆，所以不传 space_id（后端 /pay/ios/verify 该参数可选）
-    buyVip(){
-      this.buyVipByIap()
-    },
-    // iOS App：尊贵会员按年订阅走 App Store 内购，交易 ID 交后端核实后发货
-    async buyVipByIap(){
-      if (this.vipBusy) return
-      try {
-        this.vipBusy = true
-        // 点击「立即开通」时才初始化 StoreKit，顺带刷新 App Store 真实价格
-        await this.loadVipPrice()
-        this.$toast && this.$toast(t('正在唤起 App Store…'))
-        const result = await iap.order(iap.IAP_PRODUCTS.VIP_YEARLY)
-        if (!result || !result.transactionId){
-          this.vipBusy = false
-          this.$toast && this.$toast(t('未取到 Apple 交易 ID，请稍后重试'))
-          return
-        }
-        this.verifyAndDeliver(result, '尊贵会员已开通')
-      } catch (e) {
-        this.vipBusy = false
-        console.log('iap error:', e)
-        const msg = e && e.message ? e.message : '购买失败'
-        // 用户主动取消不提示
-        if (msg.indexOf('取消') < 0){
-          this.$toast && this.$toast(t(msg))
-        }
-      }
-    },
-    // 恢复购买：换设备/重装后用同一 Apple ID 取回已购订阅（审核 3.1.2 要求）
-    async restorePurchases(){
-      if (this.vipBusy) return
-      try {
-        this.vipBusy = true
-        this.$toast && this.$toast(t('正在向 App Store 恢复购买…'))
-        const result = await iap.restore()
-        if (!result || !result.transactionId){
-          this.vipBusy = false
-          this.$toast && this.$toast(t('未取到 Apple 交易 ID，请稍后重试'))
-          return
-        }
-        this.verifyAndDeliver(result, '尊贵会员已恢复')
-      } catch (e) {
-        this.vipBusy = false
-        console.log('iap restore error:', e)
-        const msg = e && e.message ? e.message : '恢复购买失败'
-        if (msg.indexOf('取消') < 0){
-          this.$toast && this.$toast(t(msg))
-        }
-      }
-    },
-    // 把 Apple 交易 ID 交给后端核实（App Store Server API），成功才发货、才结束交易
-    // 全程（含后端校验网络请求）显示页面级 Toast.loading，避免支付完成后到发货之间无反馈
-    verifyAndDeliver(result, okMsg){
-      const tip = (okMsg && okMsg.indexOf('恢复') >= 0) ? '正在恢复会员…' : '正在开通会员…'
-      this.vipBusy = true
-      // forbidClick + duration:0：持续遮罩，禁止用户操作，直到下方用普通 toast 覆盖/关闭
-      this.$toast.loading({ message: t(tip), forbidClick: true, duration: 0 })
-      const payload = {
-        transaction_id: result.transactionId
-      }
-      console.log('[iap] 提交后端核实 ' + JSON.stringify(iap.describeTransaction(result)))
-      $API.space.verifyIosTransaction(payload, rsp => {
-        console.log('[iap] 后端返回 ' + JSON.stringify({
-          result: rsp && rsp.result, msg: rsp && rsp.msg,
-          vip: rsp && rsp.vip, endDate: rsp && rsp.endDate
-        }))
-        if (rsp && (rsp.result === 0 || rsp.result === '0')){
-          // 只有后端确认发货后才 finish，否则交易一直挂着，下次启动还会再回调
-          // 按 ID 结束「这一笔」，多笔并发时互相不覆盖
-          iap.finish(result.transactionId)
-          this.$toast(t(okMsg)) // 覆盖 loading，给出成功提示
-          // 用户级 VIP 记在 user 上，必须刷新它，页面上的会员状态才跟着变
-          this.refreshUser()
-        }else{
-          console.warn('[iap] 后端未通过：' + (rsp && rsp.msg))
-          this.$toast(t((rsp && rsp.msg) || t('开通失败，请联系客服')))
-        }
-        this.vipBusy = false
-      }, error => {
-        console.warn('[iap] 请求异常 ' + JSON.stringify({status: error && error.status, msg: error && (error.msg || error.message)}))
-        this.$toast(t('校验失败，请联系客服'))
-        this.vipBusy = false
-      })
-    },
-    // 刷新当前用户，拿到最新的 user.vip 会员状态
-    refreshUser(){
-      const token = this.$store.getters['userStore/token']
-      this.$store.dispatch('userStore/fetchMyInfo', {token}).catch(() => {})
-    },
-    // 页面加载阶段取 App Store 真价：走原生只读商品查询插件（BianProductPrice），
-    // 不初始化内购插件、不注册交易观察者，因此不会发起购买（与 store/Info.vue 同逻辑）
-    loadVipPriceOnly(){
-      if (!isNative()) return
-      iap.getPriceOnly(iap.IAP_PRODUCTS.VIP_YEARLY).then(text => {
-        if (text){
-          this.vipPriceText = text
-          this.writeCachedVipPrice(text)
-        }
-      })
-    },
-    // 读缓存的 App Store 价格：页面加载阶段用它展示，不触碰 StoreKit
-    readCachedVipPrice(){
-      try {
-        return localStorage.getItem(VIP_PRICE_CACHE_KEY) || ''
-      } catch (e) {
-        return ''
-      }
-    },
-    writeCachedVipPrice(text){
-      try {
-        if (text) localStorage.setItem(VIP_PRICE_CACHE_KEY, text)
-      } catch (e) {}
-    },
-    // 会员年费：价格取自 App Store 的本地化价格（App Store Connect 调价 / 不同区域货币自动跟随）。
-    // 只在用户点击「立即开通」时调用：页面加载阶段不初始化 StoreKit，避免自动发起购买；
-    // 取到的真价写进缓存，之后进页面就能直接展示真价，且仍不碰 StoreKit。
-    loadVipPrice(){
-      if (!isNative()) return Promise.resolve()
-      return iap.getPrice(iap.IAP_PRODUCTS.VIP_YEARLY).then(text => {
-        if (text){
-          this.vipPriceText = text
-          this.writeCachedVipPrice(text)
-        }
-      }).catch(() => {})
-    }
   },
   created () {
     if (this.user){
       this.name = this.user.name
       this.avatarUrl = this.user.avatarUrl
     }
-    // 先用缓存的真价兜底，再只读刷新一次真价（不初始化内购、不会自动发起购买）
-    this.vipPriceText = this.readCachedVipPrice()
-    this.loadVipPriceOnly()
     this.loadPointsPrice()
     this.loadPointBalance()
     this.refreshUserInfo()
     this.loadUserMall()
     this.registerEvent()
-    // 上次付款后没 finish 的交易，进本页时自动补一次校验发货。
-    // 必须按 productId 分流：点数是消耗型商品，走 /qifu/points/verify；其余按会员订阅处理。
+    // 上次付款后没 finish 的交易，进本页时自动补一次校验发货（点数消耗型商品走 /qifu/points/verify）
     iap.setApprovedHandler(payload => {
-      const pointIds = Object.values(iap.QIFU_POINT_PRODUCTS)
-      if (payload && pointIds.indexOf(payload.productId) > -1){
+      if (payload && payload.productId){
         this.verifyPointOrder(payload)
-        return
       }
-      this.verifyAndDeliver(payload, '尊贵会员已开通')
     })
   },
   mounted () {

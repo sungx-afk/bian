@@ -36,7 +36,7 @@
     data(){
       return {
         list:[],
-        support_id:["package-gua-guo","package-jiu-xi","package-hua-quan","package-xiang-zhu","item-zhang-min-ding","item-space-vip"],
+        support_id:["package-gua-guo","package-jiu-xi","package-hua-quan","package-xiang-zhu","item-zhang-min-ding"],
         locked:false,
         gift_locked:false,
         virtual_goods_free:0,
