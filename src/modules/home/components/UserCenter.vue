@@ -78,10 +78,6 @@
         v-model="showRecentVisited"
         @change="onToggleRecentVisited">
       </van-switch-cell>
-      <!-- 上架必填：App 内必须能访问隐私政策与用户协议（App 内打开官网页面，可返回） -->
-      <van-cell class="doc-cell" @click="goPrivacy" :is-link="true">
-        <span>{{ $t('隐私政策') }}</span>
-      </van-cell>
       <!-- 纪念馆统计区块：仅从纪念馆进入时展示，祈福馆不展示 -->
       <div class="analyze" v-if="showMemorialStats">
         <p class="label">{{ $t('逝者已矣，生者如斯') }}</p>
@@ -96,6 +92,10 @@
         <p>{{ $t('长明灯次数：') }}<span class="num">{{space.dengTimes || 0}}</span></p>
         <p class="create-info">{{ $t('纪念馆创建者', { creator: (space.creator && space.creator.name) || '', date: $options.filters.timesToDate(space.createDate, 'yyyy-MM-dd HH:mm') }) }}</p>
       </div>
+      <!-- 上架必填：App 内必须能访问隐私政策与用户协议（App 内打开官网页面，可返回） -->
+      <van-cell class="doc-cell" @click="goPrivacy" :is-link="true">
+        <span>{{ $t('隐私政策') }}</span>
+      </van-cell>
       <van-cell class="doc-cell" @click="goTerms" :is-link="true">
         <span>{{ $t('用户协议') }}</span>
       </van-cell>
