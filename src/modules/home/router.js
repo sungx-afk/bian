@@ -9,13 +9,14 @@ const WebDoc = () => import(/* webpackChunkName: "webdoc" */ '@/modules/widget/W
 
 const routes = [
 	{
-		path: '/home', component: Home
+		// guest: 游客可访问（公开馆列表/样例馆预览）
+		path: '/home', component: Home, meta: { guest: true }
 	},
   {
-    path: '/list', component: List
+    path: '/list', component: List, meta: { guest: true }
   },
   {
-    path: '/public_list', component: PublicList
+    path: '/public_list', component: PublicList, meta: { guest: true }
   },
   {
     path: '/error', component: Error
@@ -31,7 +32,7 @@ const routes = [
   },
   // 隐私政策 / 用户协议：统一在 App 内打开官网文档页（/webdoc），页面自带返回按钮
   {
-    path: '/webdoc', component: WebDoc
+    path: '/webdoc', component: WebDoc, meta: { guest: true }
   },
 ]
 

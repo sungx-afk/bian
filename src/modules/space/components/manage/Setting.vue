@@ -180,6 +180,10 @@
         },
         isSpaceCreator(){
           let result = false
+          // 公开馆（样例馆）没有设置/修改功能
+          if (this.space && this.space.type === 2){
+            return false
+          }
           if (this.space && this.user && this.user.id === this.space.creatorId){
             result = true
           }

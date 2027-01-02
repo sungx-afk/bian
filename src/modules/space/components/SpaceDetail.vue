@@ -114,6 +114,10 @@
       },
       isSpaceCreator(){
         let result = false
+        // 公开馆（样例馆）没有设置/修改功能，不展示任何管理入口
+        if (this.detail && this.detail.type === 2){
+          return false
+        }
         let currentUserId = this.user.id
         if (this.detail && currentUserId === this.detail.creatorId){
           result = true

@@ -1072,5 +1072,9 @@
   "充值云币": "Recharge Coins",
   "调试模式": "Debug Mode",
   "用户不存在": "User not found",
-  "云币在纪念馆与祈福馆共用，可用于祭奠物品与祈福行为": "Coins are shared between memorials and prayer spaces for offerings and prayer actions"
+  "云币在纪念馆与祈福馆共用，可用于祭奠物品与祈福行为": "Coins are shared between memorials and prayer spaces for offerings and prayer actions",
+  "样例祈福馆": "Sample prayer spaces",
+  "游客模式：仅可浏览样例馆": "Guest mode: browse sample halls only",
+  "登录 / 注册": "Sign in / Sign up",
+  "公开馆不支持修改设置": "Sample halls can't be modified or configured"
 }

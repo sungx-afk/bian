@@ -179,7 +179,7 @@
             <div class="button" @click="goSurvey">
               <img src="~@/modules/images/lifestory.svg" :alt="$t('生平')" />
             </div>
-            <div class="button" @click="goSetting">
+            <div class="button" @click="goSetting" v-if="!isPublicSpace">
               <img src="~@/modules/images/setting.svg" :alt="$t('设置')" />
             </div>
             <div class="button" @click="goMoreOperate" v-if="false">
@@ -345,8 +345,13 @@
     },
     computed: {
       ...mapGetters({
-        user: 'userStore/user'
+        user: 'userStore/user',
+        isGuest: 'userStore/isGuest'
       }),
+      // 公开馆（样例纪念馆）：没有设置/修改功能；游客只读预览
+      isPublicSpace() {
+        return !!(this.space && this.space.type === 2);
+      },
       huaQuan() {
         return this.space && this.space.products.filter((item) => item == 'item-hua-quan');
       },
@@ -414,6 +419,10 @@
       },
       isSpaceCreator(){
         let result = false
+        // 公开馆（样例馆）没有设置/修改功能，即使登录账号恰好是创建者也不展示管理入口
+        if (this.isPublicSpace){
+          return false
+        }
         if (this.space && this.user && this.user.id === this.space.creatorId){
           result = true
         }
@@ -511,6 +520,12 @@
       }
     },
     methods: {
+      // 游客点击祭拜/留言/生平/更多/转发等需要账号的操作：跳登录，登录后回当前祭拜页
+      requireLogin() {
+        if (!this.isGuest) return false;
+        this.$router.push({path: '/login', query: {redirect: this.$route.fullPath}});
+        return true;
+      },
       initIncenseSmoke() {
         if (!this.showXiangCanvas || !this.$refs.incenseSmokeCanvas) return;
         this.destroyIncenseSmoke();
@@ -574,6 +589,7 @@
 
       //祭拜
       jibai() {
+        if (this.requireLogin()) return;
         let that = this;
         this.buy('package-shang-xiang-ji-bai', () => {
           var dom = document.getElementById("jibai");
@@ -590,6 +606,7 @@
       },
       //点烛
       dianlazu() {
+        if (this.requireLogin()) return;
         if (this.canComment){
           this.showMessage = true
           this.currentProduct = {
@@ -653,6 +670,7 @@
 
       //送花
       flower() {
+        if (this.requireLogin()) return;
         if (this.canComment){
           this.showMessage = true
           this.currentProduct = {
@@ -688,6 +706,7 @@
 
       //纸钱
       shaozhi() {
+        if (this.requireLogin()) return;
         if (this.canComment){
           this.showMessage = true
           this.currentProduct = {
@@ -738,19 +757,25 @@
       },
       //留言板
       goMessage() {
+        if (this.requireLogin()) return;
         Link(`/space/message_container/${this.spaceId}`)
       },
       //首页（返回纪念馆首页）
       goSurvey() {
+        if (this.requireLogin()) return;
         Link(`/space/detail/${this.spaceId}`)
       },
       goSacrifice(){
         this.showSacrificeAction = true
       },
       goSetting(){
+        if (this.isPublicSpace) return;
+        if (this.requireLogin()) return;
         Link(`/space/manage/${this.space.id}?active=setting`)
       },
       goSettingOperate() {
+        if (this.isPublicSpace) return;
+        if (this.requireLogin()) return;
         let user = this.user
         this.settingActions = []
         if (this.isSpaceCreator) {
@@ -811,11 +836,13 @@
       },
       //更多（商城）
       goMoreOperate() {
+        if (this.requireLogin()) return;
         Link(`/store/info?space_id=${this.spaceId}`)
       },
       //转发（与纪念馆详情页转发逻辑一致）
       //按需求：跳过"发送给亲属/发送给朋友"中间弹窗，点击即拉起微信
       goShare() {
+        if (this.requireLogin()) return;
         this.shareSpace('space_detail')
       },
       onShareSelect(item) {
@@ -870,12 +897,13 @@
         }
       },
       togglePlayBgm() {
+        // 游客只允许本地播放/停止背景音乐，不写用户设置（写操作需要登录）
         if (this.playState === 'play') {
           this.stopBgm()
-          this.setUserSetting({key: 'bgm_play_state', value: 'stop'})
+          if (!this.isGuest) this.setUserSetting({key: 'bgm_play_state', value: 'stop'})
         } else if (this.playState === 'stop') {
           this.playBgm()
-          this.setUserSetting({key: 'bgm_play_state', value: 'play'})
+          if (!this.isGuest) this.setUserSetting({key: 'bgm_play_state', value: 'play'})
         }
       },
       updatePlayState(state) {
@@ -1003,6 +1031,12 @@
           }
         }, (error) => {
           console.log(error);
+          // 游客访问非公开馆（后端 403/未登录）：跳登录，登录后回到本页
+          const status = error && error.response && error.response.status;
+          const data = error && error.response && error.response.data;
+          if (this.isGuest && (status === 403 || status === 401 || (data && data.result == -10001))) {
+            this.$router.replace({path: '/login', query: {redirect: this.$route.fullPath}});
+          }
         });
       },
 

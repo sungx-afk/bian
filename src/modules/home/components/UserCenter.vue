@@ -367,7 +367,8 @@ export default {
             point: lamp.price
           })
         }
-        if ((space && space.type === 2) || !this.supportPay) {
+        // 样例纪念馆免费；公开祈福馆（kind=prayer）仍按正常价格展示（与 /prayer/.../buy 后端扣费一致）
+        if ((space && space.type === 2 && !isPrayerTarget) || !this.supportPay) {
           products = products.map(item => Object.assign({}, item, {point: 0}))
         }
         this.products = products

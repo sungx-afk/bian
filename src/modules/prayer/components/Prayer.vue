@@ -141,8 +141,8 @@
       </div>
 
       <aside class="prayer-tools" :aria-label="$t('祈福工具')">
-        <button type="button" class="tool-button" :aria-label="$t('更换祈福对象')" @click="openPicker"><van-icon name="apps-o" aria-hidden="true" /></button>
-        <button type="button" class="tool-button" :aria-label="$t('祈福记录')" @click="showHistory = true"><van-icon name="todo-list-o" aria-hidden="true" /></button>
+        <button v-if="!isPublicSpace" type="button" class="tool-button" :aria-label="$t('更换祈福对象')" @click="openPicker"><van-icon name="apps-o" aria-hidden="true" /></button>
+        <button type="button" class="tool-button" :aria-label="$t('祈福记录')" @click="openHistory"><van-icon name="todo-list-o" aria-hidden="true" /></button>
         <button
           type="button"
           class="tool-button sound-control"
@@ -214,7 +214,7 @@
       </div>
       <div class="subpage-bottom">
         <button type="button" class="secondary-button" @click="mode = 'scene'">{{ $t('返回祈福') }}</button>
-        <button v-if="currentSpace && !preview" type="button" class="delete-button" :disabled="deletingSpace" @click="confirmDeleteSpace">{{ $t('删除当前祈福对象') }}</button>
+        <button v-if="currentSpace && !preview && !isPublicSpace" type="button" class="delete-button" :disabled="deletingSpace" @click="confirmDeleteSpace">{{ $t('删除当前祈福对象') }}</button>
       </div>
     </section>
 
@@ -464,7 +464,11 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({ user: 'userStore/user' }),
+    ...mapGetters({ user: 'userStore/user', isGuest: 'userStore/isGuest' }),
+    // 公开祈福馆（样例馆）：只读预览，不提供更换/删除祈福对象；登录用户可在其中祈福
+    isPublicSpace () {
+      return !!(this.currentSpace && this.currentSpace.type === 2)
+    },
     currentObject () {
       return objectForSpace(this.currentSpace)
     },
@@ -773,6 +777,13 @@ export default {
         clearTimeout(this._baifoTimer)
         this.destroyIncenseSmoke()
         this.destroyFlames()
+        // 游客访问非公开祈福馆（后端 403/未登录）：跳登录，登录后回到本页
+        const status = error && error.response && error.response.status
+        const data = error && error.response && error.response.data
+        if (this.isGuest && (status === 403 || status === 401 || (data && data.result == -10001))) {
+          this.$router.replace({ path: '/login', query: { redirect: this.$route.fullPath } })
+          return
+        }
         this.$toast(this.$t('祈福对象加载失败，请稍后重试'))
       }
     },
@@ -852,7 +863,20 @@ export default {
         }, 3000)
       })
     },
+    // 游客点击祈福相关操作：跳登录页，登录成功后回到当前祈福页
+    requireLogin () {
+      if (!this.isGuest) return false
+      this.$router.push({ path: '/login', query: { redirect: this.$route.fullPath } })
+      return true
+    },
+    openHistory () {
+      if (this.requireLogin()) return
+      this.showHistory = true
+    },
     async openPicker () {
+      // 公开祈福馆没有"更换祈福对象"；游客需要登录后才能选择/更换祈福对象
+      if (this.isPublicSpace) return
+      if (this.requireLogin()) return
       this.activeCategory = 'BUDDHIST'
       if (!this.preview && !this.spaces.length && !this.loadingSpaces) {
         try { this.spaces = await PrayerApi.listSpaces() } catch (error) { this.$toast(this.$t('祈福对象加载失败，请稍后重试')) }
@@ -860,6 +884,8 @@ export default {
       this.mode = 'picker'
     },
     openCreate () {
+      if (this.isPublicSpace) return
+      if (this.requireLogin()) return
       this.formType = 'SINGLE'
       this.personName = ''
       this.fatherName = ''
@@ -869,6 +895,8 @@ export default {
       this.mode = 'create'
     },
     async chooseCatalog (item) {
+      if (this.isPublicSpace) return
+      if (this.requireLogin()) return
       // 选择/创建祈福对象对所有登录用户开放
       if (this.preview) {
         this.enterSpace({ id: 'preview-' + item.id, spaceKind: 'PRAYER', prayerCategory: item.category, catalogId: item.id, name: item.name })
@@ -911,6 +939,8 @@ export default {
       }
     },
     selectSpace (space) {
+      if (this.isPublicSpace) return
+      if (this.requireLogin()) return
       this.enterSpace(space)
     },
     enterSpace (space) {
@@ -938,6 +968,8 @@ export default {
       }
     },
     async saveAncestor () {
+      if (this.isPublicSpace) return
+      if (this.requireLogin()) return
       if (this.savingSpace) return
       if (!this.canSaveAncestor) {
         this.$toast(this.$t(this.formType === 'TEXT' ? '请先填写牌位文字' : '请先填写先辈姓名'))
@@ -977,6 +1009,7 @@ export default {
       }
     },
     openAction (action) {
+      if (this.requireLogin()) return
       if (!this.currentSpace) {
         this.$toast(this.$t('请先选择祈福对象'))
         this.openPicker()
@@ -1005,6 +1038,7 @@ export default {
       this.showActionDialog = true
     },
     openPaperMoney () {
+      if (this.requireLogin()) return
       if (!this.currentSpace || !this.isAncestorSpace) return
       if (String(this.currentSpace.id).indexOf('preview') === 0) {
         this.$toast(this.$t('预览模式不支持购买'))
@@ -1228,6 +1262,7 @@ export default {
       }
     },
     confirmDeleteSpace () {
+      if (this.isPublicSpace || this.requireLogin()) return
       if (!this.currentSpace || this.preview || this.deletingSpace) return
       this.showDeleteDialog = true
     },
@@ -1262,6 +1297,7 @@ export default {
       this.$toast(this.$t(fallbackKey))
     },
     openProfile () {
+      if (this.requireLogin()) return
       // 从祈福场景「更多」进入时带上来源与当前祈福对象，账号设置页据此展示祭奠物品商城
       const spaceId = this.currentSpace && String(this.currentSpace.id).indexOf('preview') !== 0 ? this.currentSpace.id : ''
       Link('/user_center', { from: 'prayer', space_id: spaceId })

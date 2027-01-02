@@ -4,6 +4,11 @@
     <div class="login-ambient" aria-hidden="true"></div>
 
     <div class="login-card">
+      <!-- 游客误入登录页时的返回入口（App 内无浏览器返回键） -->
+      <button class="login-back" v-if="isGuest" type="button" :aria-label="$t('返回')" @click="goBackForGuest">
+        <van-icon name="arrow-left" aria-hidden="true" />
+        <span>{{ $t('返回') }}</span>
+      </button>
       <!-- 语言切换：默认跟随系统，未登录也可手动切换 -->
       <language-selector light class="login-language" />
       <div class="login-brand">
@@ -65,16 +70,29 @@ export default {
       // 调试模式（dev / 本地浏览器 / ?debug=1）或手动开启配置时显示 UID 登录
       return !!(config_server.showUidDebugLogin || config_server.debugMode)
     },
-    ...mapGetters({ user: 'userStore/user' })
+    ...mapGetters({ user: 'userStore/user', isGuest: 'userStore/isGuest' })
   },
   created () {
     this.uid = this.$route.query.uid || ''
-    // 已登录（如刷新后 store 仍有用户信息）直接跳走
-    if (this.user) {
+    // 已登录（如刷新后 store 仍有用户信息）直接跳走；游客进入登录页是为了升级为正式账号，不能弹走
+    if (this.user && !this.isGuest) {
       this.goAfterLogin()
     }
   },
   methods: {
+    // 游客从受保护操作/页面被带到这里时，允许放弃登录回到游客可访问的原页面
+    goBackForGuest () {
+      const redirect = this.$route.query.redirect || ''
+      let target = '/list'
+      if (redirect) {
+        try {
+          const resolved = this.$router.resolve(redirect)
+          const guestAllowed = resolved.route && resolved.route.matched.some(r => r.meta && r.meta.guest)
+          if (guestAllowed) target = redirect
+        } catch (e) {}
+      }
+      this.$router.replace(target)
+    },
     goAfterLogin () {
       const redirect = this.$route.query.redirect
       if (redirect) {
@@ -159,6 +177,26 @@ export default {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.login-back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(244, 237, 227, 0.82);
+  font-size: 14px;
+}
+.login-back:active {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .login-language { margin-bottom: 24px; }

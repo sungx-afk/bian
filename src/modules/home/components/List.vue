@@ -24,6 +24,11 @@
         {{ $t('后台管理') }}
       </div>
     </div>
+    <!-- 游客模式提示条：游客仅可预览样例馆，祭拜/祈福/创建/我的等操作需要登录 -->
+    <div class="guest-bar" v-if="isGuest">
+      <span class="guest-tip">{{ $t('游客模式：仅可浏览样例馆') }}</span>
+      <span class="guest-login" @click="goLogin">{{ $t('登录 / 注册') }}</span>
+    </div>
     <!-- 语言切换：默认跟随系统，用户可在此手动切换 -->
     <div class="list-language"><language-selector /></div>
     <div class="container-top">
@@ -33,7 +38,7 @@
       </div>
     </div>
     <div class="container-bottom">
-      <template v-if="list.length > 0 || visitedList.length > 0 || (publicList.length > 0 && showPublic)">
+      <template v-if="list.length > 0 || visitedList.length > 0 || ((publicList.length > 0 || publicPrayerList.length > 0) && showPublic)">
         <div class="list" v-if="list.length > 0">
           <item v-for="item in list" :key="item.id" :item="item"
                 :moreMenu="isSpaceCreator(item)"
@@ -54,9 +59,17 @@
         <div class="list" v-if="publicList.length > 0 && showPublic">
           <div class="list-header">
             <div class="title">{{ $t('样例纪念馆') }}</div>
-            <div class="close" @click.stop="closePublicSpace"><i class="iconfont icon-guanbi1"></i></div>
+            <div class="close" v-if="!isGuest" @click.stop="closePublicSpace"><i class="iconfont icon-guanbi1"></i></div>
           </div>
           <item v-for="item in publicList" :key="item.id" :item="item"
+                v-on:item-press="goSpaceDetail">
+          </item>
+        </div>
+        <div class="list" v-if="publicPrayerList.length > 0 && showPublic">
+          <div class="list-header">
+            <div class="title">{{ $t('样例祈福馆') }}</div>
+          </div>
+          <item v-for="item in publicPrayerList" :key="'prayer-' + item.id" :item="item"
                 v-on:item-press="goSpaceDetail">
           </item>
         </div>
@@ -156,6 +169,7 @@
         prayerSpaces:[],
         visitedList:[],
         publicList:[],
+        publicPrayerList:[],
         isShowMoreMenu:false,
         menuList:[],
         loginState:LoginState.UNDO,
@@ -189,7 +203,8 @@
       ...mapGetters({
         user: 'userStore/user',
         expire:'userStore/expire',
-        userSetting: 'userStore/userSetting'
+        userSetting: 'userStore/userSetting',
+        isGuest: 'userStore/isGuest'
       }),
       isIPhoneX(){
         return false
@@ -218,6 +233,7 @@
         this.initShowPublic()
         if (this.showPublic){
           this.getSpacesPublic()
+          this.getPublicPrayerSpaces()
         }
         this.initShowRecentVisited()
         if (this.showRecentVisited){
@@ -231,6 +247,11 @@
         updateRequestParams:'userStore/updateRequestParams'
       }),
       initShowPublic(){
+        // 游客始终展示公开馆（样例纪念馆 + 样例祈福馆）；游客没有 userSetting
+        if (this.isGuest){
+          this.showPublic = true
+          return
+        }
         let result = true
         if (!this.userSetting || this.userSetting && this.userSetting['public_space_close']){
           result = false
@@ -261,9 +282,14 @@
         this.getSpacesPersonal()
         if (this.showPublic){
           this.getSpacesPublic()
+          this.getPublicPrayerSpaces()
         }
       },
       getSpacesPersonal(){
+        // 游客不请求"我的纪念馆/祈福馆"列表
+        if (this.isGuest){
+          return
+        }
         // 共用一个馆列表：纪念馆（/spaces）与祈福馆（/prayer/spaces）合并展示，
         // 用 spaceKind 区分类型，点击后分别进入各自的祭拜页 / 祈福页。
         $API.home.getSpaceList((rsp)=>{
@@ -298,7 +324,19 @@
           console.log("error:",error)
         })
       },
+      // 公开祈福馆（样例祈福馆）：与公开纪念馆一起展示给所有用户（含游客）
+      getPublicPrayerSpaces(){
+        PrayerApi.listPublicSpaces().then(rsp=>{
+          this.publicPrayerList = (rsp || []).map(item => Object.assign({}, item, { spaceKind: 'PRAYER' }))
+        }).catch(error=>{
+          console.log("public prayer spaces error:",error)
+        })
+      },
       getSpacesVisited(){
+        if (this.isGuest){
+          this.visitedList = []
+          return
+        }
         if (!this.showRecentVisited){
           this.visitedList = []
           return
@@ -317,10 +355,21 @@
         })
       },
       goPrayer(){
+        if (this.requireLogin()) return
         this.isShowMoreMenu = false
         Link('/prayer', {picker: '1'})
       },
+      // 游客态：需要账号的操作统一跳登录页，登录成功后回到当前页
+      goLogin(){
+        this.$router.push({path: '/login', query: {redirect: this.$route.fullPath}})
+      },
+      requireLogin(){
+        if (!this.isGuest) return false
+        this.goLogin()
+        return true
+      },
       createSpace(){
+        if (this.requireLogin()) return
         this.actions = [{
           id:'kinsfolk',
           name:'为亲属创建',
@@ -481,15 +530,15 @@
         return !!(item && item.spaceKind === 'PRAYER')
       },
       isSpaceCreator(item){
+        // 公开馆（type=2）没有设置/修改功能
+        if (item && item.type === 2) return false
         return !!(this.user && item && item.creatorId != null && String(item.creatorId) === String(this.user.id))
       },
       moreMenuPressed(menu){
         this.isShowMoreMenu = false
-        // 未登录：统一跳登录页。
-        // 以 store 里的 user 为准，而不是 loginState —— 登录后若状态机没及时同步，
-        // 已登录用户点菜单会被误踢到登录页，再由登录页弹回首页，看起来"点不动"。
-        if (!this.user){
-          this.$router.push('/login')
+        // 游客（以及未登录兜底）：菜单项都是需要账号的操作，统一跳登录页
+        if (!this.user || this.isGuest){
+          this.goLogin()
           return
         }
         switch (menu.id) {
@@ -645,6 +694,7 @@
         })
       },
       closePublicSpace(){
+        if (this.requireLogin()) return
         this.$dialog.confirm({
           message: t('确认关闭样例馆入口吗？')
         }).then(() => {
@@ -684,10 +734,10 @@
         if (token){
           this.fetchMyInfo(token)
         }else {
-          // 未登录：交给路由守卫统一跳转到登录/注册页
-          // 内测调试自动登录已移除：调试时可用 /login?uid=700364 打开，
-          // 或在登录页点「使用 UID 调试登录」手动输入，避免干扰「退出后回到登录页」
-          this.$router.push('/login')
+          // 未登录兜底：路由守卫正常会自动领取游客身份，这里失败时再尝试一次游客登录
+          this.$store.dispatch('userStore/loginAsGuest')
+            .then(() => { this.userChanged() })
+            .catch(() => this.$router.push('/login'))
         }
       },
       fetchMyInfo(token){
@@ -734,17 +784,32 @@
       },
       userChanged(){
         this.loginState = LoginState.DONE //完成登录
+        this.initShowPublic()
+        if (this.isGuest){
+          // 游客模式：只展示公开馆（样例纪念馆 + 样例祈福馆），不请求"我的/最近浏览"
+          this.list = []
+          this.visitedList = []
+          this.listLoaded = true
+          if (this.showPublic){
+            this.getSpacesPublic()
+            this.getPublicPrayerSpaces()
+          }
+          return
+        }
         this.dispatchWithQuery()
         this.getSpaceList()
         this.getSpacesVisited()
         // 自动进入"最后访问的纪念馆"暂时关闭：登录后停留在列表页，由用户自己点进馆
         // this.tryEnterLastSpace()
-
-
-
       },
       tokenExpire(){
-        //token 过期：App 内走 Apple 重新登录，其余跳登录页
+        // token 过期：游客静默重领游客身份；正式账号 App 内走 Apple 重新登录，其余跳登录页
+        if (this.isGuest){
+          this.$store.dispatch('userStore/loginAsGuest')
+            .then(() => { this.userChanged() })
+            .catch(() => this.$router.push('/login'))
+          return
+        }
         if (this.appleLoginAvailable){
           this.authApple()
         }else {
@@ -763,6 +828,11 @@
           if (query.mchId){
             this.updateRequestParams({mchId: query.mchId})
           }
+        }
+        // 游客打开分享/加好友/移交/通知等带身份意图的深链：先登录，登录后回到本页由 dispatchWithQuery 处理
+        if (this.isGuest && this.hasJumpIntent){
+          this.$router.replace({path: '/login', query: {redirect: this.$route.fullPath}})
+          return
         }
         // 已登录（例如刚从登录页登录后跳回 /list）：直接进入已登录流程并加载列表。
         // 不能只依赖 user watcher：组件创建时 store 里 user 就已存在，watcher 不会触发，
@@ -1032,6 +1102,31 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
+    .guest-bar{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: #fdf6ea;
+      color: #825621;
+      font-size: 13px;
+      .guest-tip{
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .guest-login{
+        flex: 0 0 auto;
+        margin-left: 12px;
+        padding: 4px 12px;
+        border-radius: 14px;
+        background: @MAIN_THEME_COLOR;
+        color: #fff;
+        font-size: 12px;
+      }
+    }
     .mortuary-container{
       display: flex;
       justify-content: space-between;

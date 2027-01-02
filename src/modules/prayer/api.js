@@ -2,6 +2,10 @@ export default {
   listSpaces () {
     return $axios.get('/prayer/spaces').then(response => response.data)
   },
+  // 公开祈福馆（样例祈福馆）：所有用户（含游客）可预览
+  listPublicSpaces () {
+    return $axios.get('/prayer/public_spaces').then(response => response.data)
+  },
   getSpace (id) {
     return $axios.get(`/prayer/spaces/${id}`).then(response => response.data)
   },

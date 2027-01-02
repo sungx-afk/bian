@@ -60,6 +60,20 @@ router.beforeEach((to, from, next) => {
     return;
   }
 
+  // 游客可访问的页面由路由 meta.guest 标记（列表、公开馆祭拜页/祈福页、协议页等）
+  const guestAllowed = to.matched.some(record => record.meta && record.meta.guest)
+  const finishAsGuest = () => {
+    store.dispatch('userStore/loginAsGuest')
+      .then(() => {
+        if (guestAllowed) {
+          next();
+        } else {
+          next({path: '/login', query: {redirect: to.fullPath}});
+        }
+      })
+      .catch(() => next({path: '/login', query: {redirect: to.fullPath}}));
+  }
+
   // URL 上直接带 token：写入本地后拉取用户信息（后端回调 / 调试常用）
   if (to.query.token) {
     comm.token = to.query.token
@@ -83,13 +97,35 @@ router.beforeEach((to, from, next) => {
   let user = store.getters['userStore/user']
   if (comm.token && !user) {
     store.dispatch('userStore/fetchMyInfo', {token: comm.token})
-      .then(() => next())
-      .catch(() => next({path: '/login'}));
+      .then(() => {
+        const isGuest = store.getters['userStore/isGuest']
+        if (isGuest && !guestAllowed) {
+          next({path: '/login', query: {redirect: to.fullPath}});
+        } else {
+          next();
+        }
+      })
+      .catch((err) => {
+        // 只有 token 明确失效才清登录态并静默转游客；网络异常不能清掉正式账号 token
+        if (err && err.tokenExpired) {
+          store.dispatch('userStore/clearLogin')
+          finishAsGuest();
+        } else {
+          next({path: '/login', query: {redirect: to.fullPath}});
+        }
+      });
     return;
   }
 
-  // 没有任何登录信息：跳到登录/注册页，并记录来源以便登录后跳回
+  // 没有任何登录信息：静默领取游客身份（游客只能看公开馆列表 + 公开馆祭拜/祈福页）
+  // 不再是"没 token 就强制去登录页"：登录页只在游客点了受保护页面/操作时才出现
   if (!comm.token && !user) {
+    finishAsGuest();
+    return;
+  }
+
+  // 当前是游客：只放行标记了 meta.guest 的页面，其余一律跳登录（登录后回到原页面）
+  if (store.getters['userStore/isGuest'] && !guestAllowed) {
     next({path: '/login', query: {redirect: to.fullPath}});
     return;
   }

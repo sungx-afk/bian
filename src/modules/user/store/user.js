@@ -38,6 +38,21 @@ function clearRequestToken () {
   }
 }
 
+// 游客设备号：首次生成后持久化，后续重启/游客 token 过期都复用它换回同一游客身份
+function getOrCreateDeviceId () {
+  let deviceId = ''
+  try { deviceId = localStorage.getItem('bian_device_id') || '' } catch (e) {}
+  if (!deviceId) {
+    deviceId = 'ios-' + Date.now().toString(36) + '-' +
+      Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10)
+    try { localStorage.setItem('bian_device_id', deviceId) } catch (e) {}
+  }
+  return deviceId
+}
+
+// 防并发：同一时刻多处触发游客登录时复用同一个请求
+let guestLoginPromise = null
+
 // initial state
 const state = {
   token: '',
@@ -55,6 +70,8 @@ const getters = {
   userSetting: state => state.user_setting,
   expire:state => state.expire,
   merchant:state => state.merchant,
+  // 游客模式：游客账号只能浏览公开馆，祭拜/祈福/我的等操作需要 Apple 登录
+  isGuest: state => !!(state.user && (state.user.guest === true || state.user.source === 'guest')),
 }
 
 // actions
@@ -111,8 +128,11 @@ const actions = {
     return new Promise((resolve, reject) => {
       commit(types.UPDATE_LOCAL_TOKEN,{token,cb:() => {
         $API.user.fetchMyInfo({},rsp=>{
-          if (rsp.result == -10001){
+          if (!rsp || rsp.result == -10001){
             commit(types.TOKEN_EXPIRE,rsp)
+            const expired = new Error('token_expired')
+            expired.tokenExpired = true
+            reject(expired)
           }else{
             commit(types.UPDATE_USER,{user:rsp,token})
             dispatch('getUserSetting');
@@ -121,10 +141,38 @@ const actions = {
             }
             resolve();
           }
+        }, error => {
+          reject(error)
         })
       }})
     })
 
+  },
+  // 游客登录：无登录态冷启动时自动调用，按设备号换取临时游客账号。
+  // 游客账号只能浏览公开馆（列表/祭拜页/祈福页只读），写操作需要正式 Apple 登录。
+  loginAsGuest ({commit, dispatch}, payload){
+    if (guestLoginPromise) return guestLoginPromise
+    const options = payload || {}
+    const deviceId = options.deviceId || getOrCreateDeviceId()
+    let language = options.language || ''
+    if (!language) {
+      try { language = localStorage.getItem('bian_language') || '' } catch (e) {}
+    }
+    guestLoginPromise = new Promise((resolve, reject) => {
+      $API.user.loginWithGuest({ device_id: deviceId, language }, rsp => {
+        if (!rsp || !rsp.user || !rsp.token){
+          reject(new Error((rsp && (rsp.msg || rsp.error)) || '游客登录失败'))
+          return
+        }
+        commit(types.UPDATE_USER, rsp)
+        dispatch('getUserSetting')
+        resolve(rsp)
+      }, error => {
+        reject(error)
+      })
+    })
+    guestLoginPromise.then(() => { guestLoginPromise = null }, () => { guestLoginPromise = null })
+    return guestLoginPromise
   },
   getUserSetting({commit, state}){
     return new Promise((resolve, reject) => {

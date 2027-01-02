@@ -51,6 +51,12 @@
           $API.space.getSpaceDetail({
             sid:this.spaceId
           }, rsp=>{
+            // 公开馆（样例馆）没有设置/修改功能，直接拦回列表
+            if (rsp && rsp.type === 2){
+              this.$toast && this.$toast(this.$t('公开馆不支持修改设置'))
+              this.$router.replace('/list')
+              return
+            }
             this.detail = rsp
           })
         },

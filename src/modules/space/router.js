@@ -49,7 +49,9 @@ const routes = [
         component: SpaceDetail,
       }, {
         path: 'sacrifice/:id',
-        component: Sacrifice
+        component: Sacrifice,
+        // guest: 游客可预览公开纪念馆祭拜页（只读，写操作跳登录）
+        meta: { guest: true }
       }, {
         path: 'message_container/:id',
         component: SpaceMessageContainer
@@ -115,7 +117,8 @@ const routes = [
   },
   {
     path: '/agreement',
-    component: Agreement
+    component: Agreement,
+    meta: { guest: true }
   },
   {
     path: '/cropper',

@@ -37,11 +37,12 @@
     },
     computed: {
       ...mapGetters({
-        user: 'userStore/user'
+        user: 'userStore/user',
+        isGuest: 'userStore/isGuest'
       }),
       // 是否需要引导设置用户名：后端显式标记优先，否则兜底判断（用户名为空或与 ID 相同）
       show () {
-        if (!this.user || this.dismissedSession) return false
+        if (!this.user || this.isGuest || this.dismissedSession) return false
         if (this.user.needSetName === true) return true
         if (this.user.needSetName === false) return false
         const id = String(this.user.id)

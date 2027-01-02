@@ -53,6 +53,18 @@ export default {
       errorCb &&  errorCb(error)
     });
   },
+  // 游客登录：App 冷启动无登录态时按设备号换取临时游客账号（只能浏览公开馆）
+  loginWithGuest({device_id, language}, successCb, errorCb){
+    let param = {
+      device_id,
+      language: language || ''
+    }
+    $axios.post(`/users/oauth2/guest/service/login`, JSON.stringify(param)).then(function (response) {
+      successCb && successCb(response.data)
+    }).catch(function (error) {
+      errorCb && errorCb(error)
+    });
+  },
   loginWithUid({uid},successCb, errorCb){
     let param = {
       uid
